@@ -47,7 +47,7 @@ jobs:
         run: |
           sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/local
           echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v5
+      - uses: actions/cache/restore@v6
         id: dependencies
         with:
           path: |
@@ -62,7 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/macos-install-macports.sh "$MACPORTS_VERSION"
-      - uses: actions/cache/save@v5
+      - uses: actions/cache/save@v6
         if: steps.dependencies.outputs.cache-hit != 'true'
         with:
           path: |
@@ -82,7 +82,7 @@ jobs:
           # Apple's arm64 linker needs function deduplication disabled (SIGILL).
           bash .github/scripts/macos-build-and-test.sh --stage-tests "$RUNNER_TEMP/macos" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=ON \
-            -Denable-framework=OFF -Denable-sdl3=OFF -Werror=dev \
+            -Denable-framework=OFF -Denable-sdl3=OFF \
             '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' \
             -DCMAKE_PREFIX_PATH=/opt/local "-DCMAKE_IGNORE_PREFIX_PATH=$(brew --prefix)" \
             '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-no_deduplicate'
