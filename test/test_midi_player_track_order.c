@@ -1,8 +1,8 @@
 #include "test.h"
-#include "fluidsynth.h"
+#include "fluid_midi.h"
 
 /* Format 1: note-on at tick 0, sustain at tick 1, note-off at tick 2.
- * At 48 kHz all three events fit in one 64-sample block. */
+ * At 48 kHz all three events fit in one render block. */
 static unsigned char midi[] = {
     'M','T','h','d', 0,0,0,6, 0,1, 0,2, 3,0xC0,
     'M','T','r','k', 0,0,0,13,
@@ -48,14 +48,27 @@ static const unsigned char midi_staggered_end[] = {
     2,0xB0,64,42, 0,0xFF,0x2F,0
 };
 
-struct events { int types[32]; int values[32]; int count; };
+enum
+{
+    EVENT_CAPACITY = 32,
+    MAX_BLOCKS_TO_REACH_SEEK_TICK = 32,
+};
+
+struct events
+{
+    int types[EVENT_CAPACITY];
+    int values[EVENT_CAPACITY];
+    int count;
+};
 
 static int record_event(void *data, fluid_midi_event_t *event)
 {
     struct events *events = data;
-    if(events->count < 32 && (fluid_midi_event_get_type(event) != 0xB0 || fluid_midi_event_get_control(event) == 64))
+    int type = fluid_midi_event_get_type(event);
+
+    if(events->count < EVENT_CAPACITY && (type != CONTROL_CHANGE || fluid_midi_event_get_control(event) == SUSTAIN_SWITCH))
     {
-        events->types[events->count] = fluid_midi_event_get_type(event);
+        events->types[events->count] = type;
         events->values[events->count] = fluid_midi_event_get_value(event);
         events->count++;
     }
@@ -78,20 +91,20 @@ static void test_backward_seek(fluid_synth_t *synth)
     fluid_player_t *player = new_seek_player(synth, &events);
     int i;
 
-    for(i = 0; i < 32 && fluid_player_get_current_tick(player) < 20; i++)
+    for(i = 0; i < MAX_BLOCKS_TO_REACH_SEEK_TICK && fluid_player_get_current_tick(player) < 20; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(fluid_player_get_current_tick(player) >= 20);
     events.count = 0;
     TEST_SUCCESS(fluid_player_seek(player, 5));
     for(i = 0; i < 8 && events.count < 2; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 2);
-    TEST_ASSERT(events.types[0] == 0xB0 && events.values[0] == 0);
-    TEST_ASSERT(events.types[1] == 0xB0 && events.values[1] == 127);
+    TEST_ASSERT(events.types[0] == CONTROL_CHANGE && events.values[0] == 0);
+    TEST_ASSERT(events.types[1] == CONTROL_CHANGE && events.values[1] == 127);
     delete_fluid_player(player);
 }
 
@@ -103,22 +116,22 @@ static void test_pause_resume(fluid_synth_t *synth)
 
     /* Load the song, then seek forward to the note at tick 10. Stopping at
      * that exact tick causes one track to need a rewind and the other not. */
-    TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     TEST_ASSERT(fluid_player_get_current_tick(player) < 10);
     TEST_SUCCESS(fluid_player_seek(player, 10));
-    TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     TEST_ASSERT(fluid_player_get_current_tick(player) == 10);
     TEST_SUCCESS(fluid_player_stop(player));
     events.count = 0;
     TEST_SUCCESS(fluid_player_play(player));
     for(i = 0; i < 8 && events.count < 3; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 3);
-    TEST_ASSERT(events.types[0] == 0xB0 && events.values[0] == 0);
-    TEST_ASSERT(events.types[1] == 0xB0 && events.values[1] == 127);
-    TEST_ASSERT(events.types[2] == 0x90);
+    TEST_ASSERT(events.types[0] == CONTROL_CHANGE && events.values[0] == 0);
+    TEST_ASSERT(events.types[1] == CONTROL_CHANGE && events.values[1] == 127);
+    TEST_ASSERT(events.types[2] == NOTE_ON);
     delete_fluid_player(player);
 }
 
@@ -127,13 +140,13 @@ static void test_forward_seek(fluid_synth_t *synth)
     struct events events = {0};
     fluid_player_t *player = new_seek_player(synth, &events);
 
-    TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     TEST_ASSERT(fluid_player_get_current_tick(player) < 5);
     events.count = 0;
     TEST_SUCCESS(fluid_player_seek(player, 5));
-    TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     TEST_ASSERT(events.count == 1);
-    TEST_ASSERT(events.types[0] == 0xB0 && events.values[0] == 127);
+    TEST_ASSERT(events.types[0] == CONTROL_CHANGE && events.values[0] == 127);
     delete_fluid_player(player);
 }
 
@@ -157,12 +170,12 @@ static void test_simultaneous_track_order(fluid_synth_t *synth)
         }
         for(i = 0; i < 8 && events.count < 9; i++)
         {
-            TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+            TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
         }
         TEST_ASSERT(events.count == 9);
         for(i = 0; i < 9; i++)
         {
-            TEST_ASSERT(events.types[i] == 0xB0 && events.values[i] == expected[i]);
+            TEST_ASSERT(events.types[i] == CONTROL_CHANGE && events.values[i] == expected[i]);
         }
     }
     delete_fluid_player(player);
@@ -179,16 +192,16 @@ static void test_playlist_transition(fluid_synth_t *synth)
     TEST_SUCCESS(fluid_player_add_mem(player, midi_staggered_end, sizeof(midi_staggered_end)));
     TEST_SUCCESS(fluid_player_add_mem(player, midi_format0, sizeof(midi_format0)));
     TEST_SUCCESS(fluid_player_play(player));
-    TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     TEST_ASSERT(events.count == 0); /* The first track's EOT did not end the song. */
     for(i = 0; i < 8 && events.count < 1; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     /* The second song starts in the callback that consumes the first EOT. */
     TEST_ASSERT(events.count == 2);
-    TEST_ASSERT(events.types[0] == 0xB0 && events.values[0] == 42);
-    TEST_ASSERT(events.types[1] == 0x90);
+    TEST_ASSERT(events.types[0] == CONTROL_CHANGE && events.values[0] == 42);
+    TEST_ASSERT(events.types[1] == NOTE_ON);
     delete_fluid_player(player);
 }
 
@@ -211,12 +224,12 @@ int main(void)
     TEST_SUCCESS(fluid_player_play(player));
     for(i = 0; i < 8 && events.count < 3; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 3);
-    TEST_ASSERT(events.types[0] == 0x90);
-    TEST_ASSERT(events.types[1] == 0xB0);
-    TEST_ASSERT(events.types[2] == 0x80);
+    TEST_ASSERT(events.types[0] == NOTE_ON);
+    TEST_ASSERT(events.types[1] == CONTROL_CHANGE);
+    TEST_ASSERT(events.types[2] == NOTE_OFF);
 
     /* A backward seek replays controllers at the target tick, skips earlier
      * note events, and then plays note-off when its tick is reached. */
@@ -224,11 +237,11 @@ int main(void)
     TEST_SUCCESS(fluid_player_seek(player, 1));
     for(i = 0; i < 8 && events.count < 2; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 2);
-    TEST_ASSERT(events.types[0] == 0xB0);
-    TEST_ASSERT(events.types[1] == 0x80);
+    TEST_ASSERT(events.types[0] == CONTROL_CHANGE);
+    TEST_ASSERT(events.types[1] == NOTE_OFF);
     delete_fluid_player(player);
 
     /* With events at the same tick, the earlier track wins the tie. */
@@ -241,12 +254,12 @@ int main(void)
     TEST_SUCCESS(fluid_player_play(player));
     for(i = 0; i < 8 && events.count < 3; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 3);
-    TEST_ASSERT(events.types[0] == 0x90);
-    TEST_ASSERT(events.types[1] == 0x80);
-    TEST_ASSERT(events.types[2] == 0xB0);
+    TEST_ASSERT(events.types[0] == NOTE_ON);
+    TEST_ASSERT(events.types[1] == NOTE_OFF);
+    TEST_ASSERT(events.types[2] == CONTROL_CHANGE);
     delete_fluid_player(player);
 
     /* A format 0 file with the same ticks has the same event order. */
@@ -258,12 +271,12 @@ int main(void)
     TEST_SUCCESS(fluid_player_play(player));
     for(i = 0; i < 8 && events.count < 3; i++)
     {
-        TEST_SUCCESS(fluid_synth_process(synth, 64, 0, NULL, 0, NULL));
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
     }
     TEST_ASSERT(events.count == 3);
-    TEST_ASSERT(events.types[0] == 0x90);
-    TEST_ASSERT(events.types[1] == 0xB0);
-    TEST_ASSERT(events.types[2] == 0x80);
+    TEST_ASSERT(events.types[0] == NOTE_ON);
+    TEST_ASSERT(events.types[1] == CONTROL_CHANGE);
+    TEST_ASSERT(events.types[2] == NOTE_OFF);
     delete_fluid_player(player);
 
     test_pause_resume(synth);

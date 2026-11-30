@@ -2109,12 +2109,6 @@ fluid_player_playlist_load(fluid_player_t *player, unsigned int msec)
     }
 }
 
-typedef struct
-{
-    int track;
-    unsigned int tick;
-} fluid_player_track_event_t;
-
 /* Order pending events by tick, breaking ties by the original track order. */
 static int
 fluid_player_track_event_before(const fluid_player_track_event_t *a,
@@ -2263,7 +2257,7 @@ fluid_player_callback(void *data, unsigned int msec)
         }
         {
             unsigned int target = seek_ticks >= 0 ? (unsigned int)seek_ticks : player->cur_ticks;
-            fluid_player_track_event_t heap[MAX_NUMBER_OF_TRACKS];
+            fluid_player_track_event_t *heap = player->track_event_heap;
             int heap_size = 0;
             int active_tracks = 0;
 

@@ -283,6 +283,12 @@ typedef struct
 #define MIN_TEMPO_MULTIPLIER (0.001f)
 #define MAX_TEMPO_MULTIPLIER (1000.0f)
 
+typedef struct
+{
+    int track;
+    unsigned int tick;
+} fluid_player_track_event_t;
+
 /*
  * fluid_player
  */
@@ -292,6 +298,7 @@ struct _fluid_player_t
     fluid_atomic_int_t stopping; /* Flag for sending all_notes_off when player is stopped */
     int ntracks;
     fluid_track_t *track[MAX_NUMBER_OF_TRACKS];
+    fluid_player_track_event_t track_event_heap[MAX_NUMBER_OF_TRACKS]; /* Scratch space for merging due events. */
     fluid_synth_t *synth;
     fluid_timer_t *system_timer;
     fluid_sample_timer_t *sample_timer;
