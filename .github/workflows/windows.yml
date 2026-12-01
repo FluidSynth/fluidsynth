@@ -193,7 +193,7 @@ jobs:
 
     - name: Restore vcpkg dependencies
       id: vcpkg_cache
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: ${{ env.VCPKG_INSTALLED }}
         key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
@@ -220,7 +220,7 @@ jobs:
 
     - name: Save vcpkg dependencies
       if: steps.vcpkg_cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: ${{ env.VCPKG_INSTALLED }}
         key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
