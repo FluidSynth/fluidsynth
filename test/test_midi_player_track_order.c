@@ -135,6 +135,39 @@ static void test_pause_resume(fluid_synth_t *synth)
     delete_fluid_player(player);
 }
 
+static void test_pause_resume_after_eot(fluid_synth_t *synth)
+{
+    struct events events = {0};
+    fluid_player_t *player = new_fluid_player(synth);
+    int i;
+    int paused_tick;
+
+    TEST_ASSERT(player != NULL);
+    TEST_SUCCESS(fluid_player_set_playback_callback(player, record_event, &events));
+    TEST_SUCCESS(fluid_player_add_mem(player, midi_format0, sizeof(midi_format0)));
+    TEST_SUCCESS(fluid_player_play(player));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
+    TEST_SUCCESS(fluid_player_seek(player, 1));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
+
+    /* Advance past the final event while the post-EOT grace period keeps the
+     * player running. Stopping here leaves seek_ticks unset because cur_ticks
+     * exceeds total_ticks, so resuming relies on start_msec being reset too. */
+    for(i = 0; i < MAX_BLOCKS_TO_REACH_SEEK_TICK && fluid_player_get_current_tick(player) <= fluid_player_get_total_ticks(player); i++)
+    {
+        TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
+    }
+    TEST_ASSERT(fluid_player_get_status(player) == FLUID_PLAYER_PLAYING);
+    paused_tick = fluid_player_get_current_tick(player);
+    TEST_ASSERT(paused_tick > fluid_player_get_total_ticks(player));
+
+    TEST_SUCCESS(fluid_player_stop(player));
+    TEST_SUCCESS(fluid_player_play(player));
+    TEST_SUCCESS(fluid_synth_process(synth, FLUID_BUFSIZE, 0, NULL, 0, NULL));
+    TEST_ASSERT(fluid_player_get_current_tick(player) == paused_tick);
+    delete_fluid_player(player);
+}
+
 static void test_forward_seek(fluid_synth_t *synth)
 {
     struct events events = {0};
@@ -280,6 +313,7 @@ int main(void)
     delete_fluid_player(player);
 
     test_pause_resume(synth);
+    test_pause_resume_after_eot(synth);
     test_backward_seek(synth);
     test_forward_seek(synth);
     test_simultaneous_track_order(synth);

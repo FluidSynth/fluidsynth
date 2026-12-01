@@ -1707,8 +1707,11 @@ new_fluid_player(fluid_synth_t *synth)
     player->multempo = 1.0F;
 
     player->deltatime = 4.0;
-    player->cur_msec = 0;
+    player->start_ticks = 0;
     player->cur_ticks = 0;
+    player->begin_msec = 0;
+    player->start_msec = 0;
+    player->cur_msec = 0;
     player->end_msec = -1;
     player->end_pedals_disabled = 0;
     player->last_callback_ticks = -1;
@@ -2188,7 +2191,6 @@ fluid_player_callback(void *data, unsigned int msec)
     }
     do
     {
-        float deltatime;
         int seek_ticks;
 
         if(loadnextfile)
@@ -2213,11 +2215,6 @@ fluid_player_callback(void *data, unsigned int msec)
         }
 
         player->cur_msec = msec;
-        deltatime = fluid_atomic_float_get(&player->deltatime);
-        player->cur_ticks = (player->start_ticks
-                             + (int)((double)(player->cur_msec - player->start_msec)
-                                     / deltatime + 0.5)); /* 0.5 to average overall error when casting */
-
         seek_ticks = fluid_atomic_int_get(&player->seek_ticks);
         if(seek_ticks >= 0)
         {
@@ -2230,14 +2227,8 @@ fluid_player_callback(void *data, unsigned int msec)
                     player->channel_isplaying[i] = FALSE;
                 }
             }
-        }
 
-        /* Tracks of a format 1 file share a timeline. Select the earliest
-         * due event across tracks; ties keep track order and events within a
-         * track retain their original order. Reset once before a seek, then
-         * apply the usual seek filtering while merging. */
-        if(seek_ticks >= 0)
-        {
+            /* Reset once before a seek, then apply the usual seek filtering while merging. */
             for(i = 0; i < player->ntracks; i++)
             {
                 if(player->track[i]->ticks >= (unsigned int)seek_ticks)
@@ -2255,8 +2246,19 @@ fluid_player_callback(void *data, unsigned int msec)
                 }
             }
         }
+        else
         {
-            unsigned int target = seek_ticks >= 0 ? (unsigned int)seek_ticks : player->cur_ticks;
+            float deltatime = fluid_atomic_float_get(&player->deltatime);
+            player->cur_ticks = (player->start_ticks
+                                 + (int)((double)(player->cur_msec - player->start_msec)
+                                         / deltatime + 0.5)); /* 0.5 to average overall error when casting */
+        }
+
+        /* Tracks of a format 1 file share a timeline. Select the earliest
+         * due event across tracks; ties keep track order and events within a
+         * track retain their original order. */
+        {
+            unsigned int target = (unsigned int)(seek_ticks >= 0 ? seek_ticks : player->cur_ticks);
             fluid_player_track_event_t *heap = player->track_event_heap;
             int heap_size = 0;
             int active_tracks = 0;
@@ -2413,6 +2415,9 @@ fluid_player_play(fluid_player_t *player)
     {
         fluid_sample_timer_reset(player->synth, player->sample_timer);
         player->cur_msec = 0;
+        player->begin_msec = 0;
+        player->start_msec = 0;
+        player->start_ticks = player->cur_ticks;
     }
 
     /* If we're at the end of the playlist and there are no loops left, loop once */
