@@ -196,7 +196,7 @@ jobs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.VCPKG_INSTALLED }}
-        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
+        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/arm64-windows-mt.cmake') }}
 
     - name: Checkout vcpkg revision
       shell: cmd
@@ -223,7 +223,7 @@ jobs:
       uses: actions/cache/save@v5
       with:
         path: ${{ env.VCPKG_INSTALLED }}
-        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
+        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/arm64-windows-mt.cmake') }}
 
     - name: Configure CMake
       shell: cmd

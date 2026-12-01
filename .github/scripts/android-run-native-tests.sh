@@ -41,6 +41,15 @@ sudo mount --bind "$runtime/system" "$root/system"
 sudo mount -o remount,bind,ro "$root/system"
 sudo mount -t proc proc "$root/proc"
 sudo mount --bind /dev "$root/dev"
+# An AArch64 host may lack native AArch32 support.
+if ! probe=$(sudo chroot --userspec="$android_shell" "$root" /system/bin/sh -c 'exit 0' 2>&1); then
+    if [[ "$abi" == armeabi-v7a && "$probe" == *"Exec format error"* ]]; then
+        echo '::error::This runner cannot execute 32-bit ARM (AArch32) code natively; armeabi-v7a tests cannot run here.' >&2
+    else
+        printf '::error::Android runtime probe failed: %s\n' "$probe" >&2
+    fi
+    exit 1
+fi
 cp -a "$work/tests/." "$root/data/local/tmp/fluidsynth-tests/"
 sudo chown -R "$android_shell" "$root/data"
 uname -a

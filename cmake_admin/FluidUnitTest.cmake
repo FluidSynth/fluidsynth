@@ -93,6 +93,7 @@ macro ( ADD_FLUID_SF_DUMP_TEST _sfname)
 
     if( NOT ANDROID OR CMAKE_CROSSCOMPILING_EMULATOR )
         if( ANDROID )
+            # The staged test suite may run on a different host. Find cmake on its PATH.
             ADD_TEST(NAME ${_sfname}_dump_test
                 COMMAND cmake
                 "-Dtest_emulator=${CMAKE_CROSSCOMPILING_EMULATOR}"
