@@ -41,7 +41,7 @@ sudo mount --bind "$runtime/system" "$root/system"
 sudo mount -o remount,bind,ro "$root/system"
 sudo mount -t proc proc "$root/proc"
 sudo mount --bind /dev "$root/dev"
-# An AArch64 host may lack native AArch32 support.
+# AArch32 EL0 is optional on ARMv8+ cores; without it the kernel rejects 32-bit ELFs with ENOEXEC.
 if ! probe=$(sudo chroot --userspec="$android_shell" "$root" /system/bin/sh -c 'exit 0' 2>&1); then
     if [[ "$abi" == armeabi-v7a && "$probe" == *"Exec format error"* ]]; then
         echo '::error::This runner cannot execute 32-bit ARM (AArch32) code natively; armeabi-v7a tests cannot run here.' >&2

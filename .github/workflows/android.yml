@@ -184,7 +184,8 @@ jobs:
         run: |
           bash .github/scripts/android-run-native-tests.sh "$ABI" \
             "$RUNNER_TEMP/android-tests/android-tests.tar.gz" "$RUNNER_TEMP/native-tests"
-      - uses: actions/upload-artifact@v7
+      - name: Upload native ARM test logs
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-native-logs-${{ matrix.abi }}
@@ -227,7 +228,7 @@ jobs:
           done
           # Artifact downloads reset file permissions.
           chmod +x "$release"/bin/*/fluidsynth
-          zip -r "$release.zip" "$release"
+          (cd "$release" && zip -r "../$release.zip" .)
       - name: Upload archive to matching Release
         env:
           GH_REPO: ${{ github.repository }}
