@@ -217,7 +217,6 @@ int fluid_rvoice_dsp_interpolate(fluid_rvoice_t *voice, fluid_real_t *FLUID_REST
 int fluid_rvoice_dsp_interpolate_force_mode(fluid_rvoice_t *rvoice, fluid_real_t *FLUID_RESTRICT dsp_buf, int looping, enum fluid_interp interp_mode);
 
 
-
 /*
  * Combines the most significant 16 bit part of a sample with a potentially present
  * least sig. 8 bit part in order to create a 24 bit sample.

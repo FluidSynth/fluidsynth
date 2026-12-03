@@ -23,6 +23,7 @@
 #include "fluid_sys.h"
 #include <array>
 #include <cmath>
+#include "gentables/ConstExprArr.hpp"
 #include "gcem.hpp"
 
 /* 0 = Hann window (default)
@@ -104,9 +105,6 @@ static inline fluid_real_t kaiser_signalsmith(fluid_real_t i_shifted)
     return (fluid_real_t)w(clamped);
 }
 #endif // USE_KAISER_WINDOW == 2
-
-#include "gentables/ConstExprArr.hpp"
-#include "gcem.hpp"
 
 template<int SINC_ORDER>
 struct HannCosFunctor
