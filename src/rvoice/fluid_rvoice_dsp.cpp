@@ -76,7 +76,7 @@ fluid_rvoice_get_float_sample(const short int *FLUID_RESTRICT dsp_msb, const cha
 }
 
 template<bool ROUND_PHASE_INDEX>
-static FLUID_INLINE unsigned short
+static FLUID_INLINE dsp_t
 compute_interpolation_steps(fluid_phase_t dsp_phase, fluid_phase_t dsp_phase_incr, unsigned int dsp_end_index, dsp_t dsp_i)
 {
     // How many steps until phase_index > limit?
@@ -97,7 +97,7 @@ compute_interpolation_steps(fluid_phase_t dsp_phase, fluid_phase_t dsp_phase_inc
     int64_t remaining = static_cast<int64_t>(boundary - dsp_phase);
     // Compute ceil(remaining / dsp_phase_incr) without overflowing for huge dsp_phase_incr (i.e. without adding dsp_phase_incr back into the numerator)
     fluid_phase_t steps = remaining <= 0 ? 0 : ((static_cast<fluid_phase_t>(remaining) - 1) / dsp_phase_incr + 1);
-    unsigned short iters = static_cast<unsigned short>(std::min<fluid_phase_t>(steps, (FLUID_BUFSIZE - dsp_i)));
+    dsp_t iters = static_cast<dsp_t>(std::min<fluid_phase_t>(steps, (FLUID_BUFSIZE - dsp_i)));
     return iters;
 }
 
@@ -235,7 +235,7 @@ fluid_rvoice_dsp_interpolate_none_local(fluid_rvoice_t *rvoice, fluid_real_t *FL
     fluid_phase_t dsp_phase_incr;
     const short int *FLUID_RESTRICT dsp_data = voice->sample->data;
     const char *FLUID_RESTRICT dsp_data24 = voice->sample->data24;
-    unsigned short dsp_i = 0;
+    dsp_t dsp_i = 0;
     unsigned int dsp_phase_index;
     unsigned int end_index;
     // whether the phase has wrapped this cycle
@@ -303,7 +303,7 @@ fluid_rvoice_dsp_interpolate_linear_local(fluid_rvoice_t *rvoice, fluid_real_t *
     fluid_phase_t dsp_phase_incr;
     const short int *FLUID_RESTRICT dsp_data = voice->sample->data;
     const char *FLUID_RESTRICT dsp_data24 = voice->sample->data24;
-    unsigned short dsp_i = 0;
+    dsp_t dsp_i = 0;
     unsigned int dsp_phase_index;
     unsigned int end_index;
     // whether the phase has wrapped this cycle
@@ -408,7 +408,7 @@ fluid_rvoice_dsp_interpolate_4th_order_local(fluid_rvoice_t *rvoice, fluid_real_
     fluid_phase_t dsp_phase_incr;
     const short int *FLUID_RESTRICT dsp_data = voice->sample->data;
     const char *FLUID_RESTRICT dsp_data24 = voice->sample->data24;
-    unsigned short dsp_i = 0;
+    dsp_t dsp_i = 0;
     unsigned int dsp_phase_index;
     unsigned int start_index, end_index;
     fluid_real_t start_point, end_point1, end_point2;
