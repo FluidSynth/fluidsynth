@@ -191,13 +191,6 @@ jobs:
       with:
         submodules: true
 
-    - name: Restore vcpkg dependencies
-      id: vcpkg_cache
-      uses: actions/cache/restore@v6
-      with:
-        path: ${{ env.VCPKG_INSTALLED }}
-        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
-
     - name: Checkout vcpkg revision
       shell: cmd
       run: |
@@ -208,7 +201,6 @@ jobs:
         echo VCPKG_ROOT=%VCPKG_INSTALLATION_ROOT%>> "%GITHUB_ENV%"
 
     - name: Build dependencies with vcpkg
-      if: steps.vcpkg_cache.outputs.cache-hit != 'true'
       shell: cmd
       run: |
         @ECHO ON
@@ -217,13 +209,6 @@ jobs:
           --triplet %VCPKG_TRIPLET% ^
           --x-install-root=%VCPKG_INSTALLED% ^
           --overlay-triplets=${{ github.workspace }}\.github\vcpkg-triplets || exit /b 1
-
-    - name: Save vcpkg dependencies
-      if: steps.vcpkg_cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
-      with:
-        path: ${{ env.VCPKG_INSTALLED }}
-        key: vcpkg-arm64-${{ env.VCPKG_REF }}-${{ hashFiles('.github/workflows/windows.yml', '.github/vcpkg-triplets/**') }}
 
     - name: Configure CMake
       shell: cmd
