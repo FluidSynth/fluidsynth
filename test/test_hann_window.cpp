@@ -137,7 +137,7 @@ static const struct { const char* name; hann_fn fn; } methods[] = {
 #define NM (int)(sizeof methods / sizeof methods[0])
 
 #ifdef _WIN32
-int fluid_clock_gettime(int df, struct timespec* spec)      //C-file part
+static int fluid_clock_gettime(int df, struct timespec* spec)      //C-file part
 {
     int64_t wintime; GetSystemTimeAsFileTime((FILETIME*)&wintime);
     wintime -= 116444736000000000LL;  //1jan1601 to 1jan1970
