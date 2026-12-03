@@ -54,7 +54,6 @@
 
 extern "C" const fluid_real_t *const interp_coeff_linear;
 extern "C" const fluid_real_t *const interp_coeff;
-extern "C" const fluid_real_t *const sinc_table7;
 
 using dsp_t = unsigned short;
 

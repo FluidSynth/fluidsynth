@@ -449,7 +449,6 @@ static void test_D_loop_boundary_constant_sample(void)
  *
  * Verify that wrap-around samples come from the correct loop positions.
  * ========================================================================= */
-extern "C" const fluid_real_t *const sinc_table7;
 static void test_E_loop_boundary_ramp_wrap(void)
 {
     printf("Test E: Loop boundary wrap (periodic ramp)\n");
