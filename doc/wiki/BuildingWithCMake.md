@@ -138,10 +138,13 @@ If your distribution already has a packaged FluidSynth, you may simply install i
 [as described here](Download.md#distributions). You can also grab the build dependencies automatically by running a command such as 
 
 ```bash
+# Debian/Ubuntu
 sudo apt-get build-dep fluidsynth --no-install-recommends
+# openSUSE
+sudo zypper source-install --build-deps-only fluidsynth
 ```
 
-which should work under Debian/Ubuntu. To build from source please follow the [common tips](#common-tips-for-compiling-from-source).
+which should work under Debian/Ubuntu and openSUSE (with the source repository enabled). To build from source please follow the [common tips](#common-tips-for-compiling-from-source).
 
 ### Note
 After (un)installation (with `sudo make install` or `sudo make uninstall`) you might need update the dynamic linker cache by running `sudo ldconfig` or you'll end up with a new executable calling the old library! You are experiencing some `error while loading shared libraries: libfluidsynth.so`? Update the linker cache as well! No root permission? Set the `LD_LIBRARY_PATH` environment variable to include the path where you've installed libfluidsynth.so, like
