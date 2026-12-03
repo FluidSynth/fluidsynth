@@ -870,7 +870,7 @@ extern "C" int
 fluid_rvoice_dsp_interpolate(fluid_rvoice_t *rvoice, fluid_real_t *FLUID_RESTRICT dsp_buf, int looping)
 {
     auto interp_mode = rvoice->dsp.interp_method;
-    if(fluid_phase_fract(rvoice->dsp.phase) == 0 && (rvoice->dsp.phase_incr - (int)rvoice->dsp.phase_incr) == 0)
+    if(fluid_phase_fract(rvoice->dsp.phase) == 0 && (rvoice->dsp.phase_incr - std::trunc(rvoice->dsp.phase_incr)) == 0)
     {
         interp_mode = FLUID_INTERP_NONE;
 #if 0
