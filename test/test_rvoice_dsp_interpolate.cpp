@@ -1436,7 +1436,7 @@ static void test_O_degenerate_phase_incr(void)
                                        has_looped, modes[m]);
 
                     int count = silence ? fluid_rvoice_dsp_silence(&rvoice, buf.data(), /*looping=*/1)
-                                : fluid_rvoice_dsp_interpolate(&rvoice, buf.data(), /*looping=*/1);
+                                : fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/1, modes[m]);
                     TEST_ASSERT(count == FLUID_BUFSIZE);
 
                     const int64_t phase = (int64_t)rvoice.dsp.phase;
@@ -1463,7 +1463,7 @@ static void test_O_degenerate_phase_incr(void)
                                        0, modes[m]);
 
                     int count = silence ? fluid_rvoice_dsp_silence(&rvoice, buf.data(), /*looping=*/0)
-                                : fluid_rvoice_dsp_interpolate(&rvoice, buf.data(), /*looping=*/0);
+                                : fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/0, modes[m]);
 
                     fluid_phase_t dsp_phase_incr, end_index;
                     fluid_phase_set_float(dsp_phase_incr, incr);
@@ -1750,13 +1750,13 @@ static void test_Q_switch_rounded_to_truncating_after_loop_wrap(void)
                              1, pre.mode);
 
                 int count = pre.silence ? fluid_rvoice_dsp_silence(&rvoice, buf.data(), /*looping=*/1)
-                            : fluid_rvoice_dsp_interpolate(&rvoice, buf.data(), /*looping=*/1);
+                            : fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/1, pre.mode);
                 TEST_ASSERT(count == FLUID_BUFSIZE);
                 TEST_ASSERT(std::abs(fluid_phase_double(rvoice.dsp.phase) - phase_after) < 1e-6);
 
                 rvoice.dsp.interp_method = succ;
                 buf.fill(0);
-                count = fluid_rvoice_dsp_interpolate(&rvoice, buf.data(), /*looping=*/1);
+                count = fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/1, succ);
                 TEST_ASSERT(count == FLUID_BUFSIZE);
 
                 /* a voice that has been sitting at that phase from the start must sound the same */
@@ -1771,7 +1771,7 @@ static void test_Q_switch_rounded_to_truncating_after_loop_wrap(void)
                              0, loop_end,
                              1, succ);
 
-                int ref_count = fluid_rvoice_dsp_interpolate(&ref_rvoice, ref_buf.data(), /*looping=*/1);
+                int ref_count = fluid_rvoice_dsp_interpolate_force_mode(&ref_rvoice, ref_buf.data(), /*looping=*/1, succ);
                 TEST_ASSERT(ref_count == FLUID_BUFSIZE);
 
                 for(int i = 0; i < count; i++)
