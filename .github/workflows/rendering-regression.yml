@@ -13,8 +13,6 @@ on:
       - 'master'
       - 'release/**'
     paths-ignore:
-      - '.azure/**'
-      - '.circleci/**'
       - '.github/workflows/freebsd.yml'
       - '.github/workflows/api_doc_build.yml'
       - '.github/workflows/linux.yml'

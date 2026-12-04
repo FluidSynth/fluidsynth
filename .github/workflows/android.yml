@@ -9,8 +9,6 @@ on:
     tags: ['v*']
     paths:
       - '**'
-      - '!.azure/**'
-      - '!.circleci/**'
       - '!.github/**'
       - '.github/workflows/android.yml'
       - '.github/scripts/android-*.sh'

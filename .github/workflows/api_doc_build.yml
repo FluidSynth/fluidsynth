@@ -3,8 +3,6 @@ name: API Doc & Wiki Build
 on:
   push:
     paths-ignore:
-      - '.azure/**'
-      - '.circleci/**'
       - '.github/workflows/freebsd.yml'
       - '.github/workflows/rendering-regression.yml'
       - '.github/workflows/linux.yml'
