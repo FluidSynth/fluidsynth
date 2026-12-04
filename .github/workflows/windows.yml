@@ -41,14 +41,17 @@ jobs:
             osal: "cpp11"
             CFLAGS: "/arch:IA32"
             CXXFLAGS: "/arch:IA32"
-            CMAKEFLAGS: ""
+            # As long as signalsmith auto-downloads code, we cannot guarantee reproducibility of the build.
+            # But this matters for SignPath's code signing.
+            # Therefore, disable signalsmith until https://github.com/Signalsmith-Audio/basics/issues/2 is solved.
+            CMAKEFLAGS: "-Denable-signalsmith=0"
             dep_arch: "x86"
           - platform: x64
             platformAlt: x64
             osal: "cpp11"
             CFLAGS: ""
             CXXFLAGS: ""
-            CMAKEFLAGS: ""
+            CMAKEFLAGS: "-Denable-signalsmith=0"
             dep_arch: "x64"
     
     name: 🔨 MSVC ${{ matrix.platformAlt }} ${{ matrix.osal }}
@@ -224,6 +227,7 @@ jobs:
           -DVCPKG_MANIFEST_MODE=OFF ^
           -DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON ^
           -Denable-readline=0 -Denable-floats=1 -Denable-jack=0 ^
+          -Denable-signalsmith=0 ^
           -Dosal=cpp11 -DCMAKE_BUILD_TYPE=Release ^
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
           -DCMAKE_VERBOSE_MAKEFILE=1 -DNO_GUI=1 .. || exit /b 1
