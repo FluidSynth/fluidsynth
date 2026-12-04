@@ -528,16 +528,11 @@ jobs:
         wait-for-completion-timeout-in-seconds: 3600
         output-artifact-directory: output-signed
 
-    - name: Replace unsigned binaries with signed ones
+    - name: Create release archives
       run: |
         set -euo pipefail
         ls -R output-signed
-        cp -rf output-signed/. artifacts/
-
-    - name: Create release archives
-      run: |
-        cd artifacts
-        ls -la
+        cd output-signed
         for dir in */; do
             echo "Creating archive for $dir"
             zip -r "${dir%/}.zip" "$dir"
@@ -550,7 +545,7 @@ jobs:
       run: |
         set -euo pipefail
         tag="${GITHUB_REF_NAME}"
-        gh release upload "$tag" artifacts/*.zip --clobber
+        gh release upload "$tag" output-signed/*.zip --clobber
 
   # Create announcement PR in website repository  
   announce-release:
