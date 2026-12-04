@@ -501,7 +501,35 @@ jobs:
         path: artifacts
         pattern: fluidsynth-*
         merge-multiple: false
-        
+
+    - name: Upload unsigned artifacts for SignPath
+      id: upload-unsigned-artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: windows-unsigned
+        path: artifacts
+        retention-days: 7
+        if-no-files-found: error
+
+    - name: Sign the build artifacts
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
+        organization-id: "${{ secrets.SIGNPATH_ORGANIZATION_ID }}"
+        project-slug: "fluidsynth"
+        artifact-configuration-slug: "windows_generic"
+        signing-policy-slug: "test-signing"
+        github-artifact-id: "${{ steps.upload-unsigned-artifact.outputs.artifact-id }}"
+        wait-for-completion: true
+        wait-for-completion-timeout-in-seconds: 3600
+        output-artifact-directory: output-signed
+
+    - name: Replace unsigned binaries with signed ones
+      run: |
+        set -euo pipefail
+        ls -R output-signed
+        cp -rf output-signed/. artifacts/
+
     - name: Create release archives
       run: |
         cd artifacts
