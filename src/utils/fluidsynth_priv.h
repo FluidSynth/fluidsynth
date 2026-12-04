@@ -71,7 +71,7 @@ typedef double fluid_real_t;
 #    define alloca _alloca
 #  endif
 #  define FLUID_DECLARE_VLA(_type, _name, _len) \
-     _type *_name = (_type *)alloca(_len * sizeof(_type))
+     _type *_name = (_type *)alloca((_len) * sizeof(_type))
 #endif
 
 
