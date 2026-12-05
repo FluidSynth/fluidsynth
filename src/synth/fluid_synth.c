@@ -2693,6 +2693,7 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
     int addr;
     int len_data;
     int checksum = 0, i;
+    int bank_style = -1;
 
     if(len < 9) // at least one byte of data should be transmitted
     {
@@ -2714,16 +2715,28 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
         return FLUID_FAILED;
     }
 
-    if (addr == 0x40007F || addr == 0x00007F)
+    if (addr == 0x40007F) // GS Reset / Exit GS mode
     {
-        // SC-88 System Mode Set 1 and 2 both initialize the synth for GS playback.
-        int gs_mode = data[7] == 0 || (addr == 0x00007F && data[7] == 1);
-        int gm_mode = addr == 0x40007F && data[7] == 0x7f;
-        if (len_data != 1 || (!gs_mode && !gm_mode))
+        if (len_data != 1 || (data[7] != 0 && data[7] != 0x7f))
         {
             FLUID_LOG(FLUID_INFO, "SysEx GS DT1: dropping invalid mode set message");
             return FLUID_FAILED;
         }
+        bank_style = data[7] == 0 ? FLUID_BANK_STYLE_GS : FLUID_BANK_STYLE_GM;
+    }
+    else if (addr == 0x00007F) // SC-88 System Mode Set
+    {
+        // Mode 1 and 2 both act as GS Reset; Double Module Mode is not emulated.
+        if (len_data != 1 || data[7] > 0x01)
+        {
+            FLUID_LOG(FLUID_INFO, "SysEx GS DT1: dropping invalid system mode set message");
+            return FLUID_FAILED;
+        }
+        bank_style = FLUID_BANK_STYLE_GS;
+    }
+
+    if (bank_style != -1)
+    {
         if (handled)
         {
             *handled = TRUE;
@@ -2733,11 +2746,11 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
         {
             FLUID_LOG(FLUID_INFO, "%sSysEX GS DT1: bank selection mode is now %s",
             dryrun ? "[DRYRUN] " : "",
-            gs_mode ? "GS" : "GM");
+            bank_style == FLUID_BANK_STYLE_GS ? "GS" : "GM");
         }
         if (!dryrun)
         {
-            synth->bank_select = gs_mode ? FLUID_BANK_STYLE_GS : FLUID_BANK_STYLE_GM;
+            synth->bank_select = bank_style;
             return fluid_synth_system_reset_LOCAL(synth);
         }
         return FLUID_OK;
