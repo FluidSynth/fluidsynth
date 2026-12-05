@@ -2715,9 +2715,12 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
         return FLUID_FAILED;
     }
 
-    if (addr == 0x40007F) // Mode set
+    if (addr == 0x40007F || addr == 0x00007F)
     {
-        if (len_data > 1 || (data[7] != 0 && data[7] != 0x7f))
+        // SC-88 System Mode Set 1 and 2 both initialize the synth for GS playback.
+        int gs_mode = data[7] == 0 || (addr == 0x00007F && data[7] == 1);
+        int gm_mode = addr == 0x40007F && data[7] == 0x7f;
+        if (len_data != 1 || (!gs_mode && !gm_mode))
         {
             FLUID_LOG(FLUID_INFO, "SysEx GS DT1: dropping invalid mode set message");
             return FLUID_FAILED;
@@ -2727,24 +2730,16 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
             *handled = TRUE;
         }
 
-        i = data[7];
         if (!dryrun)
         {
-            if (i == 0)
-            {
-                synth->bank_select = FLUID_BANK_STYLE_GS;
-            }
-            else
-            {
-                synth->bank_select = FLUID_BANK_STYLE_GM;
-            }
+            synth->bank_select = gs_mode ? FLUID_BANK_STYLE_GS : FLUID_BANK_STYLE_GM;
             return fluid_synth_system_reset_LOCAL(synth);
         }
         if(synth->verbose)
         {
             FLUID_LOG(FLUID_INFO, "%sSysEX GS DT1: bank selection mode is now %s",
             dryrun ? "[DRYRUN] " : "",
-            i == 0 ? "GS" : "GM");
+            gs_mode ? "GS" : "GM");
         }
         return FLUID_OK;
     }
