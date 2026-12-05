@@ -147,5 +147,5 @@ Additionally, as of version 2.5.0, fluidsynth maps the following Roland NRPNs to
 | MIDI Tuning Standard | ✔️ See [`enum midi_sysex_tuning_msg_id`](https://github.com/FluidSynth/fluidsynth/blob/b8fb6c81e1ca27c0bba2f6a0168832214f91d497/src/midi/fluid_midi.h#L195-L207) for supported messages |
 | GS DT1               | ✅ Only rhythm / melodic part selection messages are supported (since fluidsynth 2.2.0, see the "Patch Part parameters section in SC-88Pro/8850 owner's manual")                         |
 | GM/GM2 mode on       | ✔️                                                                                                                                                                                      |
-| GS reset             | ✔️                                                                                                                                                                                      |
+| GS reset             | ✔️ Also handles SC-88 System Mode Set 1 and 2 as GS resets.                                                                                                                             |
 | XG reset             | ✔️                                                                                                                                                                                      |
