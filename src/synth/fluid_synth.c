@@ -2729,16 +2729,16 @@ fluid_synth_sysex_gs_dt1(fluid_synth_t *synth, const char *data, int len,
             *handled = TRUE;
         }
 
-        if (!dryrun)
-        {
-            synth->bank_select = gs_mode ? FLUID_BANK_STYLE_GS : FLUID_BANK_STYLE_GM;
-            return fluid_synth_system_reset_LOCAL(synth);
-        }
         if(synth->verbose)
         {
             FLUID_LOG(FLUID_INFO, "%sSysEX GS DT1: bank selection mode is now %s",
             dryrun ? "[DRYRUN] " : "",
             gs_mode ? "GS" : "GM");
+        }
+        if (!dryrun)
+        {
+            synth->bank_select = gs_mode ? FLUID_BANK_STYLE_GS : FLUID_BANK_STYLE_GM;
+            return fluid_synth_system_reset_LOCAL(synth);
         }
         return FLUID_OK;
     }
