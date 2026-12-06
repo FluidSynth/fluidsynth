@@ -831,7 +831,7 @@ int fluid_sample_validate(fluid_sample_t *sample, unsigned int buffer_size)
         buffer_size /= 2;
     }
 
-    if((sample->end > buffer_size) || (sample->start >= sample->end))
+    if((sample->end >= buffer_size) || (sample->start >= sample->end))
     {
         FLUID_LOG(FLUID_WARN, "Sample '%s': invalid start/end file positions", sample->name);
         return FLUID_FAILED;
@@ -851,7 +851,7 @@ int fluid_sample_sanitize_loop(fluid_sample_t *sample, unsigned int buffer_size)
     unsigned int max_end = buffer_size / 2;
     /* In fluid_sample_t the sample end pointer points to the last sample, not
      * to the data word after the last sample. FIXME: why? */
-    unsigned int sample_end = sample->end + 1;
+    unsigned int sample_end = (sample->end < max_end) ? (sample->end + 1) : max_end;
 
     if(sample->loopstart == sample->loopend)
     {
