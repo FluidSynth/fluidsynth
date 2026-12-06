@@ -94,6 +94,8 @@ int main(void)
     fluid_synth_t *synth;
     fluid_midi_event_t *evt;
     fluid_midi_router_t *router;
+    fluid_sequencer_t *seq;
+    fluid_event_t *seq_evt;
     fluid_mod_t mod = {0};
 
     settings = new_fluid_settings();
@@ -150,6 +152,37 @@ int main(void)
     assert_mod_value(synth, Amount * 64 / Range);
     stop_all_voices(synth);
     delete_fluid_midi_router(router);
+
+    /* the sequencer passes the noteoff velocity through, defaulting to 64 */
+    seq = new_fluid_sequencer2(0);
+    TEST_ASSERT(seq != NULL);
+    seq_evt = new_fluid_event();
+    TEST_ASSERT(seq_evt != NULL);
+    fluid_event_set_source(seq_evt, -1);
+    fluid_event_set_dest(seq_evt, fluid_sequencer_register_fluidsynth(seq, synth));
+
+    TEST_SUCCESS(fluid_synth_noteon(synth, Chan, Key, 100));
+    fluid_event_noteoff2(seq_evt, Chan, Key, 20);
+    fluid_sequencer_send_now(seq, seq_evt);
+    assert_mod_value(synth, Amount * 20 / Range);
+    stop_all_voices(synth);
+
+    TEST_SUCCESS(fluid_synth_noteon(synth, Chan, Key, 100));
+    fluid_event_noteoff(seq_evt, Chan, Key);
+    fluid_sequencer_send_now(seq, seq_evt);
+    assert_mod_value(synth, Amount * 64 / Range);
+    stop_all_voices(synth);
+
+    TEST_SUCCESS(fluid_synth_noteon(synth, Chan, Key, 100));
+    fluid_midi_event_set_type(evt, NOTE_OFF);
+    fluid_midi_event_set_velocity(evt, 40);
+    TEST_SUCCESS(fluid_event_from_midi_event(seq_evt, evt));
+    fluid_sequencer_send_now(seq, seq_evt);
+    assert_mod_value(synth, Amount * 40 / Range);
+    stop_all_voices(synth);
+
+    delete_fluid_event(seq_evt);
+    delete_fluid_sequencer(seq);
     delete_fluid_midi_event(evt);
 
     /* noteoff modulators are applied while the voice is held by the sustain pedal */

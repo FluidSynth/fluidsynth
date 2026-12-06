@@ -313,9 +313,6 @@ void fluid_synth_settings(fluid_settings_t *settings);
 void fluid_synth_set_sample_rate_immediately(fluid_synth_t *synth, float sample_rate);
 
 
-/* velocity of noteoff events that don't provide one, as per MIDI spec */
-#define DEFAULT_NOTEOFF_VEL (64)
-
 /* extern declared in fluid_synth_monopoly.c */
 
 int fluid_synth_noteon_mono_staccato(fluid_synth_t *synth, int chan, int key, int vel);

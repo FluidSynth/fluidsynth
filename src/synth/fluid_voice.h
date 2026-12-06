@@ -72,7 +72,9 @@ struct _fluid_voice_t
     unsigned char key;              /* the key of the noteon event, quick access for noteoff */
     unsigned char vel;              /* the velocity of the noteon event */
     unsigned char has_noteoff; /* Flag set when noteoff has been sent */
-    signed char noteoff_vel;        /* the velocity of the noteoff event, -1 until it has been received */
+    signed char noteoff_vel;        /* the velocity of the noteoff event, -1 until it has been received.
+                                       Unlike has_noteoff, this is only set by actual noteoff events, not by
+                                       other releases (e.g. All Notes Off, fluid_synth_stop() or same-note retrigger) */
     unsigned int id;                /* the id is incremented for every new noteon.
 					   it's used for noteoff's  */
     unsigned int start_time;
