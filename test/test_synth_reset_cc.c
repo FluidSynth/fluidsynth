@@ -289,10 +289,27 @@ static void test_bank_select_reset(const char *style, const char *sysex, int len
     delete_fluid_settings(settings);
 }
 
+/* GS and XG resets restore the default, but CC121 keeps the chosen send. */
+static void test_reverb_reset(fluid_synth_t *synth, const char *sysex, int len)
+{
+    int reverb = -1;
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_sysex(synth, sysex, len, NULL, NULL, NULL, FALSE));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, ALL_CTRL_OFF, 0));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 12);
+}
+
 /* Test controller resets and overlapping hold pedals. */
 int main(void)
 {
     int chan, mono;
+    char gs_sysex[] = { 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7f, 0, 0x41 };
     char xg_sysex[] = { MIDI_SYSEX_MANUF_YAMAHA, 0x10, MIDI_SYSEX_XG_ID, 0, 0, 0x7e, 0 };
     char gm2_sysex[] = { MIDI_SYSEX_UNIV_NON_REALTIME, MIDI_SYSEX_DEVICE_ID_ALL,
                          MIDI_SYSEX_GM_ID, MIDI_SYSEX_GM2_ON };
@@ -333,6 +350,8 @@ int main(void)
     }
     test_all_off_monolist(synth, 0);
     test_all_off_monolist(synth, 1);
+    test_reverb_reset(synth, gs_sysex, sizeof(gs_sysex));
+    test_reverb_reset(synth, xg_sysex, sizeof(xg_sysex));
     delete_fluid_synth(synth);
     delete_fluid_settings(settings);
 
