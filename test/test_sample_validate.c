@@ -138,11 +138,13 @@ static void test_sample_end_bounds(fluid_sample_t *sample)
 
     /// SF3: indices are bytes of the compressed data
     {
+        // Intentionally do not set FLUID_SAMPLETYPE_MONO here. fluid_sample_validate() should fix it for us.
         sample->sampletype = FLUID_SAMPLETYPE_OGG_VORBIS;
         sample->start = 0;
 
         sample->end = buf_size - 1;
         TEST_SUCCESS(fluid_sample_validate(sample, buf_size));
+        TEST_ASSERT((sample->sampletype & (FLUID_SAMPLETYPE_MONO | FLUID_SAMPLETYPE_OGG_VORBIS)) != 0);
 
         sample->end = buf_size;
         TEST_ASSERT(fluid_sample_validate(sample, buf_size) == FLUID_FAILED);

@@ -813,7 +813,7 @@ int fluid_sample_validate(fluid_sample_t *sample, unsigned int buffer_size)
     if((sample->sampletype & EXCLUSIVE_FLAGS) == 0)
     {
         FLUID_LOG(FLUID_INFO, "Sample '%s' has no flags set, assuming mono", sample->name);
-        sample->sampletype = FLUID_SAMPLETYPE_MONO;
+        sample->sampletype |= FLUID_SAMPLETYPE_MONO;
     }
 
     /* Ogg vorbis compressed samples in the SF3 format use byte indices for
