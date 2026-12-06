@@ -224,13 +224,8 @@ fluid_channel_init_ctrl(fluid_channel_t *chan, int is_all_ctrl_off)
         fluid_channel_set_cc(chan, BALANCE_MSB, 64);
         fluid_channel_set_cc(chan, BALANCE_LSB, 0);
 
-        /* Default reverb send level (CC91) in GM2, GS and XG. */
-        if(chan->synth->bank_select == FLUID_BANK_STYLE_GM2
-                || chan->synth->bank_select == FLUID_BANK_STYLE_GS
-                || chan->synth->bank_select == FLUID_BANK_STYLE_XG)
-        {
-            fluid_channel_set_cc(chan, EFFECTS_DEPTH1, 40);
-        }
+        /* Default reverb send level (CC91) for all bank-select styles. */
+        fluid_channel_set_cc(chan, EFFECTS_DEPTH1, 40);
     }
 }
 

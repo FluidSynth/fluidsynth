@@ -305,6 +305,31 @@ static void test_reverb_reset(fluid_synth_t *synth, const char *sysex, int len)
     TEST_ASSERT(reverb == 12);
 }
 
+/* Check the default reverb send on new MMA channels and after a system reset. */
+static void test_mma_reverb_default(void)
+{
+    fluid_settings_t *settings = new_fluid_settings();
+    fluid_synth_t *synth;
+    int reverb = -1;
+
+    TEST_ASSERT(settings != NULL);
+    TEST_SUCCESS(fluid_settings_setstr(settings, "synth.midi-bank-select", "mma"));
+    synth = new_fluid_synth(settings);
+    TEST_ASSERT(synth != NULL);
+    TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_MMA);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_system_reset(synth));
+    TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_MMA);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    delete_fluid_synth(synth);
+    delete_fluid_settings(settings);
+}
+
 /* Test controller resets and overlapping hold pedals. */
 int main(void)
 {
@@ -357,6 +382,7 @@ int main(void)
 
     test_bank_select_reset("xg", xg_sysex, sizeof(xg_sysex), 0, 127);
     test_bank_select_reset("gm2", gm2_sysex, sizeof(gm2_sysex), 121, 120);
+    test_mma_reverb_default();
 
     return EXIT_SUCCESS;
 }

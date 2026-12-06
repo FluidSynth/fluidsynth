@@ -145,7 +145,12 @@ static void test_gm_sysex_system_on(fluid_synth_t *synth)
 
     TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_GM);
     TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
-    TEST_ASSERT(reverb == 0);
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, ALL_CTRL_OFF, 0));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 12);
 }
 
 /* Test that after GM System ON, GM2 System ON re-enables bank selection */
