@@ -2416,7 +2416,7 @@ static int fluid_sffile_read_wav(SFData *sf, unsigned int start, unsigned int en
 
     num_samples = (end + 1) - start;
 
-    if((start * sizeof(short) > sf->samplesize) || (end * sizeof(short) > sf->samplesize))
+    if((start >= sf->samplesize / sizeof(short)) || (end >= sf->samplesize / sizeof(short)))
     {
         FLUID_LOG(FLUID_ERR, "Sample offsets exceed sample data chunk");
         goto error_exit;

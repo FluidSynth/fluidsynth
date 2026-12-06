@@ -1794,6 +1794,110 @@ static void test_Q_switch_rounded_to_truncating_after_loop_wrap(void)
     }
 }
 
+/* =========================================================================
+ * Test R – No reads beyond the sample end
+ *
+ * The sample is surrounded by poison values and rendered at fractional phases
+ * across its end: unlooped, and looped with loopend == end + 1, the largest
+ * loop end fluid_sample_sanitize_loop() and the rvoice sanity check permit.
+ * Any read outside [start, end] leaks a poison value into the constant output.
+ * Unlike test P, the phases are fractional, so the taps beyond the center
+ * have a non-zero weight.
+ * ========================================================================= */
+static void test_R_no_reads_beyond_sample_end(void)
+{
+    printf("Test R: No reads beyond sample end\n");
+
+    constexpr int PAD = 32; /* larger than the widest sinc stencil */
+    constexpr int TOTAL = PAD + SAMPLE_SIZE + PAD;
+    constexpr int START = PAD;
+    constexpr int END = PAD + SAMPLE_SIZE - 1;
+    constexpr short POISON = -20000;
+    constexpr double phase_start = END - 10 + 0.1;
+    constexpr double phase_incr = 0.37;
+
+    std::array<short, TOTAL> data;
+    data.fill(POISON);
+
+    for(int i = START; i <= END; i++)
+    {
+        data[i] = CONST_VAL;
+    }
+
+    constexpr const std::array<fluid_interp, 6> modes = { FLUID_INTERP_NONE,
+                                                          FLUID_INTERP_LINEAR,
+                                                          FLUID_INTERP_4THORDER,
+                                                          FLUID_INTERP_MID,
+                                                          FLUID_INTERP_HIGH,
+                                                          FLUID_INTERP_HIGHEST
+                                                        };
+
+    printf("  R1: Non-looping\n");
+
+    for(fluid_interp mode : modes)
+    {
+        fluid_rvoice_t  rvoice;
+        fluid_sample_t  samp;
+        std::array<fluid_real_t, FLUID_BUFSIZE> buf;
+        buf.fill(0);
+
+        setup_rvoice(&rvoice, &samp, data.data(), nullptr,
+                     phase_start, phase_incr,
+                     START, END,
+                     START, END + 1,
+                     0, mode);
+
+        int count = fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/0, mode);
+        TEST_ASSERT(count > 0);
+        TEST_ASSERT(count < FLUID_BUFSIZE);
+
+        const fluid_real_t tol = get_tolerance(mode, true);
+
+        for(int i = 0; i < count; i++)
+        {
+            test_sample_eq(buf[i], (fluid_real_t)CONST_VAL, tol, i);
+        }
+
+        printf("    %s: PASS (%d samples verified)\n", interp_name(mode), count);
+    }
+
+    printf("  R2: Looping, loopend == end + 1\n");
+
+    for(int has_looped = 0; has_looped < 2; has_looped++)
+    {
+        for(fluid_interp mode : modes)
+        {
+            fluid_rvoice_t  rvoice;
+            fluid_sample_t  samp;
+            std::array<fluid_real_t, FLUID_BUFSIZE> buf;
+
+            setup_rvoice(&rvoice, &samp, data.data(), nullptr,
+                         phase_start, phase_incr,
+                         START, END,
+                         START, END + 1,
+                         has_looped, mode);
+
+            const fluid_real_t tol = get_tolerance(mode, true);
+
+            for(int iter = 0; iter < 4; iter++)
+            {
+                buf.fill(0);
+
+                int count = fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/1, mode);
+                TEST_ASSERT(count == FLUID_BUFSIZE);
+
+                for(int i = 0; i < count; i++)
+                {
+                    test_sample_eq(buf[i], (fluid_real_t)CONST_VAL, tol, i);
+                }
+            }
+
+            TEST_ASSERT(rvoice.dsp.has_looped);
+            printf("    %s (has_looped=%d): PASS\n", interp_name(mode), has_looped);
+        }
+    }
+}
+
 /* ========================================================================= */
 
 int main(void)
@@ -1852,6 +1956,9 @@ int main(void)
     printf("\n");
 
     test_Q_switch_rounded_to_truncating_after_loop_wrap();
+    printf("\n");
+
+    test_R_no_reads_beyond_sample_end();
     printf("\n");
 
     printf("========================================\n");
