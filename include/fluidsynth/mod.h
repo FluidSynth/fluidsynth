@@ -73,6 +73,7 @@ enum fluid_mod_transforms
 enum fluid_mod_src
 {
     FLUID_MOD_NONE = 0,                   /**< No source controller */
+    FLUID_MOD_NOTEOFF_VELOCITY = 1,       /**< MIDI note-off velocity, see fluid_synth_noteoff2(). Its mapped value is zero until the voice has received a note-off. @since 2.7.0 */
     FLUID_MOD_VELOCITY = 2,               /**< MIDI note-on velocity */
     FLUID_MOD_KEY = 3,                    /**< MIDI note-on note number */
     FLUID_MOD_KEYPRESSURE = 10,           /**< MIDI key pressure */

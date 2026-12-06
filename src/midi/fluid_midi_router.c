@@ -598,7 +598,7 @@ fluid_midi_router_handle_midi_event(void *data, fluid_midi_event_t *event)
     if(event->type == NOTE_ON && event->param2 == 0)
     {
         event->type = NOTE_OFF;
-        event->param2 = 127;        /* Release velocity */
+        event->param2 = DEFAULT_NOTEOFF_VEL; /* Release velocity */
     }
 
     fluid_mutex_lock(router->rules_mutex);    /* ++ lock rules */

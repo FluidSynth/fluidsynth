@@ -211,8 +211,8 @@ Print out the available instruments for the SoundFont.
 .B noteon channel key velocity
 Send a note-on event
 .TP
-.B noteoff channel key
-Send a note-off event
+.B noteoff channel key [velocity]
+Send a note-off event (velocity defaults to 64)
 .TP
 .B cc channel ctrl value
 Send a control change event
