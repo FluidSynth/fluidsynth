@@ -67,7 +67,7 @@ new_fluid_thread(const char *name, fluid_thread_func_t func, void *data, int pri
     {
         if (prio_level > 0)
         {
-            info = new fluid_thread_info_t;
+            info = FLUID_NEW(fluid_thread_info_t);
             info->func = func;
             info->data = data;
             info->prio_level = prio_level;
