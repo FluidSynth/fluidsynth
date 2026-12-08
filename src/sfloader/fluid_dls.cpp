@@ -3303,6 +3303,8 @@ static int fluid_dls_preset_noteon(fluid_preset_t *preset, fluid_synth_t *synth,
     {
         adjusted_key = static_cast<int>(std::round(key * dlspreset->keynum_scale));
     }
+    // keynum_scale may push the voice key outside the MIDI range
+    adjusted_key = std::clamp(adjusted_key, 0, 127);
 
     for(auto &region : dlspreset->regions)
     {

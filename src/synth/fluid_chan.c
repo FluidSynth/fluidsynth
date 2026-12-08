@@ -429,6 +429,7 @@ fluid_real_t fluid_channel_get_key_pitch(fluid_channel_t *chan, int key)
 {
     if(chan->tuning)
     {
+        fluid_clip(key, 0, 127);
         return fluid_tuning_get_pitch(chan->tuning, key)
             + 100.0f * fluid_channel_get_gen(chan, GEN_COARSETUNE)
             + fluid_channel_get_gen(chan, GEN_FINETUNE);

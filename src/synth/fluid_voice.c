@@ -498,7 +498,12 @@ fluid_real_t fluid_voice_calculate_pitch(fluid_voice_t *voice, int key)
     if(fluid_channel_has_tuning(voice->channel))
     {
         fluid_real_t root_key = voice->root_key * (1 / 100.0f);
-        int root_key_int = (int)(root_key + 0.5f);
+        int root_key_int;
+
+        /* root key and key may come unchecked from soundfont files */
+        fluid_clip(root_key, 0.0f, 127.0f);
+        fluid_clip(key, 0, 127);
+        root_key_int = (int)(root_key + 0.5f);
 
         tuning = fluid_channel_get_tuning(voice->channel);
         tuned_root_pitch = fluid_tuning_get_pitch(tuning, root_key_int);
