@@ -33,8 +33,6 @@ There is [an example source code](https://github.com/atsushieno/fluidsynth-midi-
 
 ## Building
 
-In this directory the Cerbero build system is (ab)used for cross-compiling Fluidsynth's dependencies for Android. The entrypoint is `Makefile.android`. If you are looking for a step by step introduction guide for cross-compiling Fluidsynth, [you'll find it in the wiki](https://www.fluidsynth.org/wiki/BuildingForAndroid).
+Fluidsynth, its Android dependencies (`oboe` and `libsndfile`), and `fluidsynth-assetloader` in this directory are built for Android using the Android NDK CMake toolchain and vcpkg via `.github/scripts/android-build.sh`.
 
-By default, you are supposed to provide `PKG_CONFIG_PATH` to glib etc. as well as oboe. There is nothing special.
-
-However, in reality, Oboe does not come up with an official package specification, so you will have to create it manually... unless you use `oboe-1.0.pc` in this directory as well as the build system set up here.
+If you are looking for a step by step introduction guide for cross-compiling Fluidsynth, [you'll find it in the wiki](https://www.fluidsynth.org/wiki/BuildingForAndroid). For integrating the prebuilt release archives, see [Using prebuilt libraries on Android](https://www.fluidsynth.org/wiki/Using-prebuilt-libraries-on-Android).
