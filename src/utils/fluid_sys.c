@@ -1981,7 +1981,7 @@ int fluid_shell_parse_argv_internal(const char *line, int *argcp, char ***argvp)
                 buffer[length] = 0;
                 token = FLUID_STRDUP(buffer);
 
-                if (token == NULL || (*argcp >= max && !fluid_strallocv_internal(argvp, &max, 10)))
+                if (token == NULL || (*argcp + 1 >= max && !fluid_strallocv_internal(argvp, &max, 10)))
                 {
                     FLUID_FREE(token);
                     FLUID_FREE(buffer);
