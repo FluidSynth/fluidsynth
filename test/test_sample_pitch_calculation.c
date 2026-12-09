@@ -45,7 +45,7 @@ int main(void)
     /* Zero-initialize to ensure clean state */
     FLUID_MEMSET(&sample, 0, sizeof(sample));
 
-    /* Set up channel with no tuning (the common case) */
+    /* Set up channel 0, which uses the default equal temperament tuning 0/0 */
     voice = synth->voice[0];
     FLUID_MEMSET(voice->gen, 0, sizeof(voice->gen));
     FLUID_MEMSET(voice->mod, 0, sizeof(voice->mod));
