@@ -1726,6 +1726,7 @@ int fluid_voice_get_actual_key(const fluid_voice_t *voice)
 
     if(x >= 0)
     {
+        fluid_clip(x, 0.0f, 127.0f);
         return (int)x;
     }
     else

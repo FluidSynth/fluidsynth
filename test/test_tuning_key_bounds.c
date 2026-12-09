@@ -98,6 +98,23 @@ int main(void)
     fluid_voice_update_param(voice, GEN_VOLENVHOLD);
     TEST_ASSERT(fluid_channel_get_key_pitch(chan, fluid_voice_get_actual_key(voice)) == 12700);
 
+    /* T7: fluid_voice_get_actual_key() itself returns a valid MIDI key */
+    TEST_ASSERT(fluid_voice_get_actual_key(voice) == 127);
+    voice->gen[GEN_KEYNUM].mod = 1e30f;
+    TEST_ASSERT(fluid_voice_get_actual_key(voice) == 127);
+
+    /* T8: fluid_synth_alloc_voice() rejects keys outside the MIDI range */
+    {
+        short data[64] = { 0 };
+        fluid_sample_t *valid_sample = new_fluid_sample();
+        TEST_ASSERT(valid_sample != NULL);
+        TEST_SUCCESS(fluid_sample_set_sound_data(valid_sample, data, NULL, FLUID_N_ELEMENTS(data), 44100, 0));
+
+        TEST_ASSERT(fluid_synth_alloc_voice(synth, valid_sample, 0, 128, 100) == NULL);
+        TEST_ASSERT(fluid_synth_alloc_voice(synth, valid_sample, 0, -1, 100) == NULL);
+        delete_fluid_sample(valid_sample);
+    }
+
     delete_fluid_synth(synth);
     delete_fluid_settings(settings);
     return EXIT_SUCCESS;
