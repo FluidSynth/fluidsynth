@@ -509,6 +509,15 @@ int fluid_defsfont_load(fluid_defsfont_t *defsfont, const fluid_file_callbacks_t
     {
         sfsample = (SFSample *)fluid_list_get(p);
 
+        /* Ignore malformed files that claim to be SF2 but contain compressed samples */
+        if((sfsample->sampletype & FLUID_SAMPLETYPE_OGG_VORBIS) && sfdata->version.major != 3)
+        {
+            FLUID_LOG(FLUID_WARN, "Sample '%s': Ignoring compressed sample in non-SF3 file", sfsample->name);
+            sfsample->fluid_sample = NULL;
+            p = fluid_list_next(p);
+            continue;
+        }
+
         sample = new_fluid_sample();
 
         if(sample == NULL)
