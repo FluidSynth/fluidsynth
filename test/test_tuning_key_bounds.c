@@ -5,6 +5,7 @@
 #include "fluid_synth.h"
 #include "fluid_voice.h"
 #include "fluid_chan.h"
+#include "fluid_mod.h"
 
 /* fluid_voice_calculate_pitch is not declared in the header, forward declare it here */
 fluid_real_t fluid_voice_calculate_pitch(fluid_voice_t *voice, int key);
@@ -113,6 +114,22 @@ int main(void)
         TEST_ASSERT(fluid_synth_alloc_voice(synth, valid_sample, 0, 128, 100) == NULL);
         TEST_ASSERT(fluid_synth_alloc_voice(synth, valid_sample, 0, -1, 100) == NULL);
         delete_fluid_sample(valid_sample);
+    }
+
+    /* T9: polyphonic key pressure lookup does not exceed the 128-entry key pressure table */
+    {
+        fluid_mod_t *mod = new_fluid_mod();
+        TEST_ASSERT(mod != NULL);
+        fluid_mod_set_source1(mod, FLUID_MOD_KEYPRESSURE, FLUID_MOD_GC | FLUID_MOD_LINEAR | FLUID_MOD_UNIPOLAR | FLUID_MOD_POSITIVE);
+        fluid_mod_set_source2(mod, FLUID_MOD_NONE, FLUID_MOD_GC | FLUID_MOD_LINEAR | FLUID_MOD_UNIPOLAR | FLUID_MOD_POSITIVE);
+        fluid_mod_set_dest(mod, GEN_ATTENUATION);
+        fluid_mod_set_amount(mod, 128);
+
+        reset_voice(synth, voice, &sample);
+        voice->key = 200;
+        fluid_channel_set_key_pressure(chan, 127, 64);
+        TEST_ASSERT(fluid_mod_get_value(mod, voice) == 64);
+        delete_fluid_mod(mod);
     }
 
     delete_fluid_synth(synth);
