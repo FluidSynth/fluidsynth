@@ -2367,6 +2367,11 @@ inline uint32_t fluid_dls_font::parse_wsmp(fluid_long_long_t offset, fluid_dls_w
     }
 
     READ16(this, wsmp.unity_note);
+    if(wsmp.unity_note > 127)
+    {
+        FLUID_LOG(FLUID_WARN, "DLS wsmp chunk has invalid unity note %u, using 60 instead", wsmp.unity_note);
+        wsmp.unity_note = 60;
+    }
     READ16(this, wsmp.fine_tune);
     READ32(this, wsmp.gain);
     fskip(4); // fulOptions

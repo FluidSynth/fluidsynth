@@ -1481,6 +1481,23 @@ fluid_zone_gen_import_sfont(fluid_gen_t *gen, fluid_zone_range_t *range, fluid_z
             gen[sfgen->id].flags = GEN_SET;
             break;
 
+        case GEN_KEYNUM:
+        case GEN_VELOCITY:
+        case GEN_OVERRIDEROOTKEY:
+            /* SF2.01 section 8.1.2: the range is 0-127, -1 means unset */
+            if(sfgen->amount.sword < -1 || sfgen->amount.sword > 127)
+            {
+                FLUID_LOG(FLUID_DBG, "Generator %s has invalid value %d, treating it as unset",
+                          fluid_gen_name(sfgen->id), sfgen->amount.sword);
+                gen[sfgen->id].val = -1;
+            }
+            else
+            {
+                gen[sfgen->id].val = (fluid_real_t) sfgen->amount.sword;
+            }
+            gen[sfgen->id].flags = GEN_SET;
+            break;
+
         default:
             gen[sfgen->id].val = (fluid_real_t) sfgen->amount.sword;
             gen[sfgen->id].flags = GEN_SET;
@@ -2117,7 +2134,8 @@ fluid_sample_import_sfont(fluid_sample_t *sample, SFSample *sfsample, fluid_defs
     sample->loopstart = sample->source_loopstart;
     sample->loopend = sample->source_loopend;
     sample->samplerate = sfsample->samplerate;
-    sample->origpitch = sfsample->origpitch;
+    /* SF2.01 section 7.10: 128-254 are illegal and 255 means unpitched, use 60 for both */
+    sample->origpitch = (sfsample->origpitch <= 127) ? sfsample->origpitch : 60;
     sample->pitchadj = sfsample->pitchadj;
     sample->sampletype = sfsample->sampletype;
     sample->default_modulators = defsfont->sfont->default_mod_list;
