@@ -128,6 +128,13 @@ struct RIFFChunk
     uint32_t size; // native endian
 };
 
+constexpr fluid_long_long_t RIFF_CHUNK_HEADER_SIZE = 2 * sizeof(uint32_t); // ckID + ckSize
+constexpr fluid_long_long_t LIST_CHUNK_HEADER_SIZE = RIFF_CHUNK_HEADER_SIZE + sizeof(uint32_t); // + list type
+constexpr uint32_t INSH_PAYLOAD_SIZE = 3 * sizeof(uint32_t); // cRegions, ulBank, ulInstrument
+// smallest possible encodings, used to cap untrusted counts before allocating tons of memory
+constexpr fluid_long_long_t MIN_INS_CHUNK_SIZE = LIST_CHUNK_HEADER_SIZE + RIFF_CHUNK_HEADER_SIZE + INSH_PAYLOAD_SIZE;
+constexpr fluid_long_long_t MIN_RGN_CHUNK_SIZE = LIST_CHUNK_HEADER_SIZE;
+
 // RAII wrapper for scope defer execution
 template<class Callable> struct scope_guard
 {
@@ -720,15 +727,40 @@ fluid_dls_font::visit_subchunks(fluid_long_long_t offset, uint32_t expected_4cc,
         // clang-format on
     }
 
-    fluid_long_long_t pos = offset + 12;
+    const fluid_long_long_t list_end = offset + LIST_CHUNK_HEADER_SIZE + chunk.size;
 
-    while(pos < offset + 12 + chunk.size)
+    if(list_end > filesize)
+    {
+        // clang-format off
+        throw std::runtime_error{ string_format(
+                                      "LIST[" FMT_4CC_SPEC "] ofs=0x%llx exceeds file size",
+                                      FMT_4CC_ARG(chunk.id),
+                                      static_cast<unsigned long long>(offset)
+                                  )};
+        // clang-format on
+    }
+
+    fluid_long_long_t pos = offset + LIST_CHUNK_HEADER_SIZE;
+
+    while(pos < list_end)
     {
         RIFFChunk subchunk;
         fseek(pos, SEEK_SET);
         auto subchunkpos = pos;
         auto headersize = READCHUNK(this, subchunk);
         pos += headersize;
+
+        if(pos + subchunk.size > filesize)
+        {
+            // clang-format off
+            throw std::runtime_error{ string_format(
+                                          "Chunk '" FMT_4CC_SPEC "' ofs=0x%llx inside LIST[" FMT_4CC_SPEC "] exceeds file size",
+                                          FMT_4CC_ARG(subchunk.id),
+                                          static_cast<unsigned long long>(subchunkpos),
+                                          FMT_4CC_ARG(chunk.id)
+                                      )};
+            // clang-format on
+        }
 
         try
         {
@@ -772,6 +804,11 @@ inline std::string fluid_dls_font::read_name_from_info_entries(fluid_long_long_t
 
         if(chunk.id == INAM_FCC)
         {
+            if(pos + chunk.size > offset + size)
+            {
+                throw std::runtime_error{ "DLS INAM chunk exceeds its LIST[INFO] chunk" };
+            }
+
             std::string name;
             name.resize(chunk.size);
 
@@ -1586,7 +1623,7 @@ fluid_dls_font::fluid_dls_font(fluid_synth_t *synth,
 
                 uint32_t colh;
                 READ32(this, colh);
-                instruments.reserve(colh);
+                instruments.reserve(std::min<fluid_long_long_t>(colh, filesize / MIN_INS_CHUNK_SIZE));
                 break;
             }
 
@@ -2448,14 +2485,14 @@ inline void fluid_dls_font::parse_ins(fluid_long_long_t offset, fluid_dls_instru
 
         case INSH_FCC:
         {
-            if(subchunk.size != 12)
+            if(subchunk.size != INSH_PAYLOAD_SIZE)
             {
                 throw std::runtime_error{ "DLS insh chunk size != 12" };
             }
 
             uint32_t temp;
             READ32(this, temp); // cRegions
-            instrument.regions.reserve(temp);
+            instrument.regions.reserve(std::min<fluid_long_long_t>(temp, filesize / MIN_RGN_CHUNK_SIZE));
             READ32(this, temp); // bank
             instrument.is_drums = (temp & 0x80000000) != 0;
             instrument.bankmsb = (temp >> 8) & 0x7F;
