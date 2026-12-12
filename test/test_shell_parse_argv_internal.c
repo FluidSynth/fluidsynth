@@ -185,6 +185,12 @@ static void test_command_lines(void)
 
     /* # comment only  ->  entire line is a comment, no tokens */
     check("# comment only", 0, 0, NULL);
+
+    /* using exactly 10 args should not result in a buffer overflow */
+    {
+        static const char *e[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", NULL};
+        check("1 2 3 4 5 6 7 8 9 0", 1, 10, e);
+    }
 }
 
 /* Parse one line without asserting specific output; used for fuzz/robustness testing. */
