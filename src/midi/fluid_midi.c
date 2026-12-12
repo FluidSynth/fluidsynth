@@ -25,7 +25,7 @@
 
 static int fluid_midi_event_length(unsigned char event);
 static int fluid_isasciistring(char *s);
-static long fluid_getlength(const unsigned char *s);
+static unsigned int fluid_getlength(const unsigned char *s);
 
 
 /* Read the entire contents of a file into memory, allocating enough memory
@@ -303,15 +303,17 @@ fluid_midi_file_read(fluid_midi_file *mf, void *buf, int len)
 int
 fluid_midi_file_skip(fluid_midi_file *mf, int skip)
 {
-    int new_pos = mf->buf_pos + skip;
+    int new_pos;
 
-    /* Mimic the behaviour of fseek: Error to seek past the start of file, but
+    /* Mimic the behaviour of fseek: Error to seek backwards, but
      * OK to seek past end (this just puts it into the EOF state). */
-    if(new_pos < 0)
+    if(skip < 0)
     {
         FLUID_LOG(FLUID_ERR, "Failed to seek position in file");
         return FLUID_FAILED;
     }
+
+    new_pos = (skip > mf->buf_len - mf->buf_pos) ? mf->buf_len : mf->buf_pos + skip;
 
     /* Clear the EOF flag, even if moved past the end of the file (this is
      * consistent with the behaviour of fseek). */
@@ -428,12 +430,10 @@ fluid_isasciistring(char *s)
 /*
  * fluid_getlength
  */
-long
+unsigned int
 fluid_getlength(const unsigned char *s)
 {
-    long i = 0;
-    i = s[3] | (s[2] << 8) | (s[1] << 16) | (s[0] << 24);
-    return i;
+    return (unsigned int)s[3] | ((unsigned int)s[2] << 8) | ((unsigned int)s[1] << 16) | ((unsigned int)s[0] << 24);
 }
 
 /*
@@ -443,13 +443,23 @@ int
 fluid_midi_file_read_tracklen(fluid_midi_file *mf)
 {
     unsigned char length[5];
+    unsigned int len;
 
     if(fluid_midi_file_read(mf, length, 4) != FLUID_OK)
     {
         return FLUID_FAILED;
     }
 
-    mf->tracklen = fluid_getlength(length);
+    len = fluid_getlength(length);
+
+    // plausibility check to avoid negative lengths when casting back to signed int
+    if(len > INT_MAX)
+    {
+        FLUID_LOG(FLUID_ERR, "Invalid track length %u", len);
+        return FLUID_FAILED;
+    }
+
+    mf->tracklen = (int)len;
     mf->trackpos = 0;
     mf->eot = 0;
     return FLUID_OK;
@@ -481,7 +491,7 @@ fluid_midi_file_read_track(fluid_midi_file *mf, fluid_player_t *player, int num)
     fluid_track_t *track;
     unsigned char id[5], length[5];
     int found_track = 0;
-    int skip;
+    unsigned int skip;
 
     if(fluid_midi_file_read(mf, id, 4) != FLUID_OK)
     {
@@ -493,7 +503,6 @@ fluid_midi_file_read_track(fluid_midi_file *mf, fluid_player_t *player, int num)
 
     while(!found_track)
     {
-
         if(fluid_isasciistring((char *) id) == 0)
         {
             FLUID_LOG(FLUID_ERR,
@@ -556,8 +565,14 @@ fluid_midi_file_read_track(fluid_midi_file *mf, fluid_player_t *player, int num)
 
             skip = fluid_getlength(length);
 
-            /* fseek(mf->fp, skip, SEEK_CUR); */
-            if(fluid_midi_file_skip(mf, skip) != FLUID_OK)
+            if(skip > (unsigned int)(mf->buf_len - mf->buf_pos))
+            {
+                FLUID_LOG(FLUID_ERR, "Chunk length %u exceeds file size", skip);
+                return FLUID_FAILED;
+            }
+
+            // After skipping the chunk we must read the next chunk ID, so every iteration moves forward and the loop always ends.
+            if(fluid_midi_file_skip(mf, (int)skip) != FLUID_OK || fluid_midi_file_read(mf, id, 4) != FLUID_OK)
             {
                 return FLUID_FAILED;
             }
