@@ -272,7 +272,7 @@ fluid_mod_get_source_value(const unsigned char mod_src,
             break;
 
         case FLUID_MOD_KEYPRESSURE:
-            val = fluid_channel_get_key_pressure(chan, voice->key);
+            val = fluid_channel_get_key_pressure(chan, (voice->key < 128) ? voice->key : 127);
             break;
 
         case FLUID_MOD_CHANNELPRESSURE:

@@ -5389,6 +5389,7 @@ fluid_synth_alloc_voice(fluid_synth_t *synth, fluid_sample_t *sample,
     fluid_voice_t *res;
     fluid_return_val_if_fail(sample != NULL, NULL);
     fluid_return_val_if_fail(sample->data != NULL, NULL);
+    fluid_return_val_if_fail(0 <= key && key <= 127, NULL);
     FLUID_API_ENTRY_CHAN(NULL);
     res = fluid_synth_alloc_voice_LOCAL(synth, sample, chan, key, vel, NULL);
     FLUID_API_RETURN(res);

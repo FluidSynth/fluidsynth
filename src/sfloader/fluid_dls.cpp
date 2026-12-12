@@ -2404,6 +2404,11 @@ inline uint32_t fluid_dls_font::parse_wsmp(fluid_long_long_t offset, fluid_dls_w
     }
 
     READ16(this, wsmp.unity_note);
+    if(wsmp.unity_note > 127)
+    {
+        FLUID_LOG(FLUID_WARN, "DLS wsmp chunk has invalid unity note %u, using 60 instead", wsmp.unity_note);
+        wsmp.unity_note = 60;
+    }
     READ16(this, wsmp.fine_tune);
     READ32(this, wsmp.gain);
     fskip(4); // fulOptions
@@ -3340,6 +3345,8 @@ static int fluid_dls_preset_noteon(fluid_preset_t *preset, fluid_synth_t *synth,
     {
         adjusted_key = static_cast<int>(std::round(key * dlspreset->keynum_scale));
     }
+    // keynum_scale may push the voice key outside the MIDI range
+    adjusted_key = std::clamp(adjusted_key, 0, 127);
 
     for(auto &region : dlspreset->regions)
     {
