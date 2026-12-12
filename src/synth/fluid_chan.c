@@ -740,7 +740,8 @@ void fluid_channel_cc_legato(fluid_channel_t *chan, int value)
             if((chan->mode &  FLUID_CHANNEL_BREATH_SYNC) && !fluid_channel_breath_msb(chan))
             {
                 fluid_synth_noteoff_monopoly(chan->synth, chan->channum,
-                                             fluid_channel_last_note(chan), 1);
+                                             fluid_channel_last_note(chan),
+                                             DEFAULT_NOTEOFF_VEL, 1);
             }
         }
     }
@@ -771,7 +772,8 @@ void fluid_channel_cc_breath_note_on_off(fluid_channel_t *chan, int value)
         {
             /* CC Breath Off detection */
             fluid_synth_noteoff_monopoly(chan->synth, chan->channum,
-                                         fluid_channel_last_note(chan), 1);
+                                         fluid_channel_last_note(chan),
+                                         DEFAULT_NOTEOFF_VEL, 1);
         }
     }
 

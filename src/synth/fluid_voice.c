@@ -322,6 +322,7 @@ fluid_voice_init(fluid_voice_t *voice, fluid_sample_t *sample,
     voice->mod_count = 0;
     voice->start_time = start_time;
     voice->has_noteoff = 0;
+    voice->noteoff_vel = -1;
     voice->callback = NULL;
     voice->callback_data = NULL;
     UPDATE_RVOICE0(fluid_rvoice_reset);
@@ -1370,6 +1371,18 @@ fluid_voice_noteoff(fluid_voice_t *voice)
 }
 
 /*
+ * Stores the velocity of the noteoff event received by this voice and updates
+ * all generators modulated by it. Called before fluid_voice_noteoff(), so that
+ * e.g. a modulated release time is in effect when the voice enters its release phase.
+ */
+void
+fluid_voice_set_noteoff_vel(fluid_voice_t *voice, int vel)
+{
+    voice->noteoff_vel = (signed char) vel;
+    fluid_voice_modulate(voice, FALSE, FLUID_MOD_NOTEOFF_VELOCITY);
+}
+
+/*
  * fluid_voice_kill_excl
  *
  * Percussion sounds can be mutually exclusive: for example, a 'closed
@@ -1818,9 +1831,11 @@ fluid_voice_get_lower_boundary_for_attenuation(fluid_voice_t *voice)
                     || (mod->src1 == FLUID_MOD_CHANNELPRESSURE)
                     || (mod->src1 == FLUID_MOD_KEYPRESSURE)
                     || (mod->src1 == FLUID_MOD_PITCHWHEEL)
+                    || (mod->src1 == FLUID_MOD_NOTEOFF_VELOCITY)
                     || (mod->src2 == FLUID_MOD_CHANNELPRESSURE)
                     || (mod->src2 == FLUID_MOD_KEYPRESSURE)
-                    || (mod->src2 == FLUID_MOD_PITCHWHEEL)))
+                    || (mod->src2 == FLUID_MOD_PITCHWHEEL)
+                    || (mod->src2 == FLUID_MOD_NOTEOFF_VELOCITY)))
         {
 
             fluid_real_t current_val = fluid_mod_get_value(mod, voice);

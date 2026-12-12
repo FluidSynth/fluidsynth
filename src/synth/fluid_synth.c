@@ -63,7 +63,7 @@ static void fluid_synth_api_exit(fluid_synth_t *synth);
 
 static int fluid_synth_noteon_LOCAL(fluid_synth_t *synth, int chan, int key,
                                     int vel);
-static int fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key);
+static int fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key, int vel);
 static int fluid_synth_cc_LOCAL(fluid_synth_t *synth, int channum, int num, int old_value);
 static int fluid_synth_sysex_midi_tuning(fluid_synth_t *synth, const char *data,
         int len, char *response,
@@ -1432,7 +1432,7 @@ fluid_synth_error(fluid_synth_t *synth)
  * @param synth FluidSynth instance
  * @param chan MIDI channel number (0 to MIDI channel count - 1)
  * @param key MIDI note number (0-127)
- * @param vel MIDI velocity (0-127, 0=noteoff)
+ * @param vel MIDI velocity (0-127, 0=noteoff with velocity 64)
  * @return #FLUID_OK on success, #FLUID_FAILED otherwise
  */
 int
@@ -1459,7 +1459,7 @@ fluid_synth_noteon_LOCAL(fluid_synth_t *synth, int chan, int key, int vel)
     /* notes with velocity zero go to noteoff  */
     if(vel == 0)
     {
-        return fluid_synth_noteoff_LOCAL(synth, chan, key);
+        return fluid_synth_noteoff_LOCAL(synth, chan, key, DEFAULT_NOTEOFF_VEL);
     }
 
     channel = synth->channel[chan];
@@ -1518,24 +1518,46 @@ fluid_synth_noteon_LOCAL(fluid_synth_t *synth, int chan, int key, int vel)
  * @param key MIDI note number (0-127)
  * @return #FLUID_OK on success, #FLUID_FAILED otherwise (may just mean that no
  *   voices matched the note off event)
+ *
+ * Same as fluid_synth_noteoff2() with a velocity of 64.
  */
 int
 fluid_synth_noteoff(fluid_synth_t *synth, int chan, int key)
 {
+    return fluid_synth_noteoff2(synth, chan, key, DEFAULT_NOTEOFF_VEL);
+}
+
+/**
+ * Sends a note-off event with a velocity to a FluidSynth object.
+ * @param synth FluidSynth instance
+ * @param chan MIDI channel number (0 to MIDI channel count - 1)
+ * @param key MIDI note number (0-127)
+ * @param vel MIDI note-off velocity (0-127), use 64 if no velocity is known
+ * @return #FLUID_OK on success, #FLUID_FAILED otherwise (may just mean that no
+ *   voices matched the note off event)
+ *
+ * The velocity is used by modulators having #FLUID_MOD_NOTEOFF_VELOCITY as source.
+ *
+ * @since 2.7.0
+ */
+int
+fluid_synth_noteoff2(fluid_synth_t *synth, int chan, int key, int vel)
+{
     int result;
     fluid_return_val_if_fail(key >= 0 && key <= 127, FLUID_FAILED);
+    fluid_return_val_if_fail(vel >= 0 && vel <= 127, FLUID_FAILED);
     FLUID_API_ENTRY_CHAN(FLUID_FAILED);
 
     /* Allowed only on MIDI channel enabled */
     FLUID_API_RETURN_IF_CHAN_DISABLED(FLUID_FAILED);
 
-    result = fluid_synth_noteoff_LOCAL(synth, chan, key);
+    result = fluid_synth_noteoff_LOCAL(synth, chan, key, vel);
     FLUID_API_RETURN(result);
 }
 
-/* Local synthesis thread variant of fluid_synth_noteoff */
+/* Local synthesis thread variant of fluid_synth_noteoff2 */
 static int
-fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key)
+fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key, int vel)
 {
     int status;
     fluid_channel_t *channel = synth->channel[chan];
@@ -1543,7 +1565,7 @@ fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key)
     if(fluid_channel_is_playing_mono(channel)) /* channel is mono or legato CC is On) */
     {
         /* play the noteOff in monophonic */
-        status = fluid_synth_noteoff_mono_LOCAL(synth, chan, key);
+        status = fluid_synth_noteoff_mono_LOCAL(synth, chan, key, vel);
     }
     else
     {
@@ -1554,7 +1576,7 @@ fluid_synth_noteoff_LOCAL(fluid_synth_t *synth, int chan, int key)
             fluid_channel_clear_monolist(channel);
         }
 
-        status = fluid_synth_noteoff_monopoly(synth, chan, key, 0);
+        status = fluid_synth_noteoff_monopoly(synth, chan, key, vel, 0);
     }
 
     /* Changes the state (Valid/Invalid) of the most recent note played in a
@@ -8076,7 +8098,9 @@ fluid_synth_handle_midi_event(void *data, fluid_midi_event_t *event)
                                   fluid_midi_event_get_velocity(event));
 
     case NOTE_OFF:
-        return fluid_synth_noteoff(synth, chan, fluid_midi_event_get_key(event));
+        return fluid_synth_noteoff2(synth, chan,
+                                    fluid_midi_event_get_key(event),
+                                    fluid_midi_event_get_velocity(event));
 
     case CONTROL_CHANGE:
         return fluid_synth_cc(synth, chan,

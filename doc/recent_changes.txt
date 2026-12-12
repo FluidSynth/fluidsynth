@@ -1,6 +1,9 @@
 /*!
 
 \page RecentChanges Recent Changes
+\section NewIn2_7_0 What's new in 2.7.0?
+- Support for note-off velocity has been added, see fluid_synth_noteoff2(), fluid_event_noteoff2() and the new modulator source #FLUID_MOD_NOTEOFF_VELOCITY
+
 \section NewIn2_6_0 What's new in 2.6.0?
 - A lookahead limiter has been added, see \setting{synth_limiter_active} and other related limiter settings
 - Support for 24bit and 32bit audio has been added, see fluid_synth_write_s24() and fluid_synth_write_s32()

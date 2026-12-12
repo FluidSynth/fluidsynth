@@ -95,7 +95,7 @@ static const fluid_cmd_t fluid_commands[] =
     },
     {
         "noteoff", "event", fluid_handle_noteoff,
-        "noteoff chan key           Sends noteoff"
+        "noteoff chan key [vel]     Sends noteoff (vel default 64)"
     },
     {
         "pitch_bend", "event", fluid_handle_pitch_bend,
@@ -698,10 +698,15 @@ fluid_handle_noteoff(void *data, int ac, char **av, fluid_ostream_t out)
         return FLUID_FAILED;
     }
 
-    if(!fluid_is_number(av[0]) || !fluid_is_number(av[1]))
+    if(!fluid_is_number(av[0]) || !fluid_is_number(av[1]) || (ac > 2 && !fluid_is_number(av[2])))
     {
-        fluid_ostream_printf(out, "noteon: invalid argument\n");
+        fluid_ostream_printf(out, "noteoff: invalid argument\n");
         return FLUID_FAILED;
+    }
+
+    if(ac > 2)
+    {
+        return fluid_synth_noteoff2(handler->synth, atoi(av[0]), atoi(av[1]), atoi(av[2]));
     }
 
     return fluid_synth_noteoff(handler->synth, atoi(av[0]), atoi(av[1]));

@@ -195,7 +195,7 @@ fluid_seq_fluidsynth_callback(unsigned int time, fluid_event_t *evt, fluid_seque
         {
             fluid_note_container_remove(seqbind->note_container, id);
         }
-        fluid_synth_noteoff(synth, fluid_event_get_channel(evt), fluid_event_get_key(evt));
+        fluid_synth_noteoff2(synth, fluid_event_get_channel(evt), fluid_event_get_key(evt), fluid_event_get_velocity(evt));
     }
     break;
 
