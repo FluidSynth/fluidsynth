@@ -1,5 +1,21 @@
 # 📝 Release Notes
 
+## FluidSynth 2.6.4
+
+* Fix a stack-based buffer overflow when built without VLA support (GHSA-8655-24rv-wmqg)
+* Fix a heap-based buffer over-read in SF2 sample loading and sample interpolation (GHSA-3h4j-9xqh-rhp2)
+* Fix a heap-based buffer over-read when a non-SF3 file flags a sample as Ogg Vorbis compressed (GHSA-98rq-5q6c-cvfm)
+* Fix a heap-based buffer over-read allowing remote crash of fluidsynth's server mode (GHSA-6c5g-22m4-4mhh)
+* Fix a heap-based buffer over-read in `fluid_voice_calculate_pitch()` when loading malicious SF2 and DLS files (GHSA-pxcf-p2rm-2g6g)
+* Fix a denial of service vulnerability in the MIDI file parser (GHSA-w8v4-vxhr-fc5m)
+* Fix a build issue during static linking (#1929, thanks to @heitbaum)
+* Fix a build issue when FLAC++ is not present (#1930, thanks to @heitbaum)
+* Fix MIDI player sending events from different tracks out of tick order (#1866, thanks to @rayw-lab)
+* Performance improvements, esp. for sinc-interpolation (#1826)
+* Fix XG & GM2 reset leaving Bank Select MSB inconsistent with the initialized channel type (#1924, thanks to @Yikai-Liao)
+* Handle SC-88 System Mode Set as GS reset (#1933, thanks to @yucheng-du)
+* Fix unbounded nonsense memory allocations in DLS parser (#1949⁠)
+
 ## FluidSynth 2.6.3
 
 * Fix CVE-2026-111123 (#1900, #1901, GHSA-xx3f-mq9p-5prg)
