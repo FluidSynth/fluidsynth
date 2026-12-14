@@ -210,7 +210,7 @@ fluid_real_t fluid_channel_get_key_pitch(fluid_channel_t *chan, int key);
   ((chan)->synth->min_note_length_ticks)
 
 /* Macros interface to poly/mono mode variables */
-#define MASK_BASICCHANINFOS  (FLUID_CHANNEL_MODE_MASK|FLUID_CHANNEL_BASIC|FLUID_CHANNEL_ENABLED)
+#define MASK_BASICCHANINFOS  ((int)FLUID_CHANNEL_MODE_MASK | (int)FLUID_CHANNEL_BASIC | (int)FLUID_CHANNEL_ENABLED)
 /* Set the basic channel infos for a MIDI basic channel */
 #define fluid_channel_set_basic_channel_info(chan,Infos) \
     (chan->mode = (chan->mode & ~MASK_BASICCHANINFOS) | (Infos & MASK_BASICCHANINFOS))
