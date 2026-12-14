@@ -110,14 +110,25 @@ static void test_gm2_sysex_system_on(fluid_synth_t *synth)
        In fluid_synth_sysex, data excludes F0 and F7 */
     char gm2_sysex[] = { MIDI_SYSEX_UNIV_NON_REALTIME, MIDI_SYSEX_DEVICE_ID_ALL, MIDI_SYSEX_GM_ID, MIDI_SYSEX_GM2_ON };
 
-    /* First set to GM mode */
+    int reverb = -1;
+
+    /* First set to GM mode with an explicit reverb send. */
     synth->bank_select = FLUID_BANK_STYLE_GM;
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
 
     /* Send GM2 System ON */
     TEST_SUCCESS(fluid_synth_sysex(synth, gm2_sysex, sizeof(gm2_sysex), NULL, NULL, NULL, FALSE));
 
     /* Bank select should now be GM2, not GM */
     TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_GM2);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    /* Reset All Controllers preserves the channel's chosen reverb send. */
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, ALL_CTRL_OFF, 0));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 12);
 }
 
 /* Test that GM System ON SysEx still sets GM bank style */
@@ -125,11 +136,21 @@ static void test_gm_sysex_system_on(fluid_synth_t *synth)
 {
     char gm_sysex[] = { MIDI_SYSEX_UNIV_NON_REALTIME, MIDI_SYSEX_DEVICE_ID_ALL, MIDI_SYSEX_GM_ID, MIDI_SYSEX_GM_ON };
 
+    int reverb = -1;
+
     synth->bank_select = FLUID_BANK_STYLE_GS;
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
 
     TEST_SUCCESS(fluid_synth_sysex(synth, gm_sysex, sizeof(gm_sysex), NULL, NULL, NULL, FALSE));
 
     TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_GM);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, ALL_CTRL_OFF, 0));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 12);
 }
 
 /* Test that after GM System ON, GM2 System ON re-enables bank selection */
