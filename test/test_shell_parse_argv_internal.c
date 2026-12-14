@@ -1,6 +1,11 @@
 ﻿#include "test.h"
 #include "utils/fluid_sys.h"
 
+/* Non-NULL sentinel used as the initial value of the argv out-parameter, so that
+ * a parser which fails to write it (leaving a stale or already-freed value in
+ * place) is caught by the contract checks below. It is never dereferenced. */
+static char *unset_argv[] = { NULL };
+
 /*
  * Unit tests for fluid_shell_parse_argv_internal().
  *
@@ -15,12 +20,25 @@
  *     any other \X keeps both the backslash and X.
  *   - An unterminated quote or a trailing backslash causes a parse error (FALSE).
  *   - An empty input or a line that is entirely a comment returns FALSE (no tokens).
+ *   - On failure the out-parameters are always reset: *argcp == 0 and
+ *     *argvp == NULL. The caller never receives a pointer that has already
+ *     been released.
+ *   - On success *argvp is non-NULL, holds *argcp entries and is NULL
+ *     terminated, so it can always be passed to fluid_strfreev_internal().
  */
 
+/* Verifies the outcome of parsing `line`.
+ *
+ * On success the vector must be non-NULL, must hold expected_argc entries
+ * matching expected_argv and must also be NULL terminated, because
+ * fluid_strfreev_internal() walks it until it finds the terminator.
+ *
+ * On failure both out-parameters must be reset, see test_failure_contract().
+ */
 static void check(const char *line, int expect_success, int expected_argc, const char **expected_argv)
 {
-    int argc = 0;
-    char **argv = NULL;
+    int argc = -1;
+    char **argv = unset_argv;
     int result;
     int i;
 
@@ -29,8 +47,20 @@ static void check(const char *line, int expect_success, int expected_argc, const
 
     FLUID_LOG(FLUID_INFO, "result: expected=%d actual=%d", !!expect_success, !!result);
     TEST_ASSERT(!!result == !!expect_success);
+
     if (!expect_success)
+    {
+        /* Failure contract. */
+        TEST_ASSERT(argc == 0);
+        TEST_ASSERT(argv == NULL);
+
+        /* Releasing the result of a failed parse must be a no-op. */
+        fluid_strfreev_internal(argv);
         return;
+    }
+
+    /* Success contract: a non-empty, NULL terminated array. */
+    TEST_ASSERT(argv != NULL);
 
     FLUID_LOG(FLUID_INFO, "argc: expected=%d actual=%d", expected_argc, argc);
     TEST_ASSERT(argc == expected_argc);
@@ -40,6 +70,9 @@ static void check(const char *line, int expect_success, int expected_argc, const
         FLUID_LOG(FLUID_INFO, "arg[%d]: expected=\"%s\" actual=\"%s\"", i, expected_argv[i], argv[i]);
         TEST_ASSERT(strcmp(argv[i], expected_argv[i]) == 0);
     }
+
+    /* Reading this slot is what used to run past the end of the allocation. */
+    TEST_ASSERT(argv[argc] == NULL);
 
     fluid_strfreev_internal(argv);
 }
@@ -193,14 +226,137 @@ static void test_command_lines(void)
     }
 }
 
-/* Parse one line without asserting specific output; used for fuzz/robustness testing. */
-static void fuzz_line(const char *line)
+/* Parses `count` identical whitespace separated tokens ("x x x ...") and checks
+ * that the vector is complete, correctly terminated and freeable.
+ *
+ * The argv array grows in blocks of ten; while the growth check was off by one,
+ * an exact multiple of the block size left no room for the NULL terminator. */
+static void check_token_count(int count)
+{
+    int argc = -1;
+    char **argv = unset_argv;
+    char *line;
+    int offset = 0;
+    int i;
+
+    line = (char *)FLUID_MALLOC((size_t)count * 2 + 1);
+    TEST_ASSERT(line != NULL);
+
+    for (i = 0; i < count; i++)
+    {
+        if (i > 0)
+            line[offset++] = ' ';
+
+        line[offset++] = 'x';
+    }
+
+    line[offset] = '\0';
+
+    FLUID_LOG(FLUID_INFO, "parsing %d tokens", count);
+    TEST_ASSERT(fluid_shell_parse_argv_internal(line, &argc, &argv) == TRUE);
+    TEST_ASSERT(argv != NULL);
+    TEST_ASSERT(argc == count);
+
+    for (i = 0; i < count; i++)
+    {
+        TEST_ASSERT(strcmp(argv[i], "x") == 0);
+    }
+
+    /* Also walks one slot past the tokens, exactly like the reported crash. */
+    TEST_ASSERT(argv[argc] == NULL);
+
+    fluid_strfreev_internal(argv);
+    FLUID_FREE(line);
+}
+
+static void test_argv_termination(void)
+{
+    /* Exact multiples of the growth block and their immediate neighbours. */
+    static const int counts[] = { 1, 9, 10, 11, 19, 20, 21, 30, 41 };
+    size_t i;
+
+    for (i = 0; i < sizeof(counts) / sizeof(counts[0]); i++)
+    {
+        check_token_count(counts[i]);
+    }
+}
+
+/* Every failure path has to reset both out-parameters, including the ones that
+ * reject the input before a single token has been looked at. */
+static void test_failure_contract(void)
 {
     int argc;
     char **argv;
 
+    /* NULL command line. */
+    argc = -1;
+    argv = unset_argv;
+    TEST_ASSERT(fluid_shell_parse_argv_internal(NULL, &argc, &argv) == FALSE);
+    TEST_ASSERT(argc == 0);
+    TEST_ASSERT(argv == NULL);
+
+    /* Empty command line, rejected before the token buffer is allocated. */
+    argc = -1;
+    argv = unset_argv;
+    TEST_ASSERT(fluid_shell_parse_argv_internal("", &argc, &argv) == FALSE);
+    TEST_ASSERT(argc == 0);
+    TEST_ASSERT(argv == NULL);
+
+    /* Missing out-parameters are rejected, not dereferenced. */
+    argv = NULL;
+    TEST_ASSERT(fluid_shell_parse_argv_internal("help", NULL, &argv) == FALSE);
+    argc = 0;
+    TEST_ASSERT(fluid_shell_parse_argv_internal("help", &argc, NULL) == FALSE);
+
+    /* Freeing a NULL vector is a no-op. */
+    fluid_strfreev_internal(NULL);
+}
+
+/* A single token longer than the argv array has slots, exercising the token
+ * buffer sizing and the append() path. */
+static void test_long_token(void)
+{
+    enum { TOKEN_LENGTH = 4096 };
+    int argc = -1;
+    char **argv = unset_argv;
+    char *line;
+
+    line = (char *)FLUID_MALLOC(TOKEN_LENGTH + 1);
+    TEST_ASSERT(line != NULL);
+
+    FLUID_MEMSET(line, 'a', TOKEN_LENGTH);
+    line[TOKEN_LENGTH] = '\0';
+
+    TEST_ASSERT(fluid_shell_parse_argv_internal(line, &argc, &argv) == TRUE);
+    TEST_ASSERT(argv != NULL);
+    TEST_ASSERT(argc == 1);
+    TEST_ASSERT(strlen(argv[0]) == (size_t)TOKEN_LENGTH);
+    TEST_ASSERT(argv[argc] == NULL);
+
+    fluid_strfreev_internal(argv);
+    FLUID_FREE(line);
+}
+
+/* Parse one line without asserting specific output; used for fuzz/robustness testing. */
+static void fuzz_line(const char *line)
+{
+    int argc = -1;
+    char **argv = unset_argv;
+
     if (fluid_shell_parse_argv_internal(line, &argc, &argv))
+    {
+        TEST_ASSERT(argv != NULL);
+        TEST_ASSERT(argc > 0);
+        TEST_ASSERT(argv[argc] == NULL);
         fluid_strfreev_internal(argv);
+    }
+    else
+    {
+        /* Even for arbitrary input the parser must hand back something that is
+         * safe to release instead of a dangling pointer. */
+        TEST_ASSERT(argc == 0);
+        TEST_ASSERT(argv == NULL);
+    }
 }
 
 /* Read a file and pass each line to fuzz_line() to verify that the parser
@@ -244,7 +400,10 @@ static void fuzz_file(const char *name)
 
 int main(void)
 {
+    test_failure_contract();
     test_command_lines();
+    test_argv_termination();
+    test_long_token();
     fuzz_file(TEST_MIDI_UTF8); /* throw some binary data at the parser as well */
     return EXIT_SUCCESS;
 }
