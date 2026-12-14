@@ -37,10 +37,10 @@ constexpr float DATTORRO_DECAY_DIFFUSION2 = 0.5f;
 // The length of the predelay doesn't seem to be specified in the paper?!
 constexpr float DATTORRO_PREDELAY_S = 4.0f / 1000.0f;
  // base sample rate used by the Dattorro paper
-constexpr double DATTORRO_SAMPLE_RATE = 29761.0 /*Hz*/;
+constexpr float DATTORRO_SAMPLE_RATE = 29761.0f /*Hz*/;
 
 // See delay times in seconds as shown in the flow chart of figure 1
-constexpr double DATTORRO_DELAY_S[] =
+constexpr float DATTORRO_DELAY_S[] =
 {
     142 / DATTORRO_SAMPLE_RATE, 107 / DATTORRO_SAMPLE_RATE, // input diffusion 1
     379 / DATTORRO_SAMPLE_RATE, 277 / DATTORRO_SAMPLE_RATE, // input diffusion 2

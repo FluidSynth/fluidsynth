@@ -1795,7 +1795,7 @@ fluid_dls_font::fluid_dls_font(fluid_synth_t *synth,
             fluid.loopend = sample.start + wsmp.loop_start + wsmp.loop_length;
             fluid.origpitch = wsmp.unity_note;
             fluid.pitchadj = wsmp.fine_tune;
-            invalid_loops_were_sanitized |= fluid_sample_sanitize_loop(&fluid, sampledata.size() * sizeof(decltype(sampledata)::value_type));
+            invalid_loops_were_sanitized |= fluid_sample_sanitize_loop(&fluid, static_cast<unsigned int>(sampledata.size() * sizeof(decltype(sampledata)::value_type))) != 0;
         }
         else
         {
@@ -1809,7 +1809,7 @@ fluid_dls_font::fluid_dls_font(fluid_synth_t *synth,
         fluid.sampletype = FLUID_SAMPLETYPE_MONO;
         fluid.default_modulators = this->sfont->default_mod_list;
 
-        if(fluid_sample_validate(&fluid, sampledata.size() * sizeof(decltype(sampledata)::value_type)) != FLUID_OK)
+        if(fluid_sample_validate(&fluid, static_cast<unsigned int>(sampledata.size() * sizeof(decltype(sampledata)::value_type))) != FLUID_OK)
         {
             fluid = {};
         }
@@ -2329,7 +2329,7 @@ inline void fluid_dls_font::parse_wave(fluid_long_long_t offset, fluid_dls_sampl
             }
 
             auto samplelen = subchunk.size / (bitsPerSample / 8);
-            sample.start = sampledata.size();
+            sample.start = static_cast<unsigned>(sampledata.size());
             sample.end = sample.start + samplelen;
             sampledata.resize(sampledata.size() + samplelen);
 
@@ -2543,7 +2543,7 @@ inline void fluid_dls_font::parse_ins(fluid_long_long_t offset, fluid_dls_instru
     {
         if(region.artindex == static_cast<uint32_t>(-1))
         {
-            region.artindex = articulation_index;
+            region.artindex = static_cast<uint32_t>(articulation_index);
         }
     }
 }
@@ -2828,7 +2828,7 @@ inline bool fluid_dls_font::parse_rgn(fluid_long_long_t offset, fluid_dls_region
         throw;
     }
 
-    region.artindex = articulation_index;
+    region.artindex = static_cast<uint32_t>(articulation_index);
 
     return true;
 }
@@ -3040,7 +3040,7 @@ inline void fluid_dls_font::parse_wave_sndfile(fluid_long_long_t offset, fluid_d
                                                 sfinfo.channels) };
     }
 
-    sample.start = sampledata.size();
+    sample.start = static_cast<unsigned>(sampledata.size());
     sample.end = sample.start + sfinfo.frames;
     sampledata.resize(sampledata.size() + sfinfo.frames);
 

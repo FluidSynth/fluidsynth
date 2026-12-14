@@ -216,7 +216,7 @@ static int fluid_rvoice_dsp_silence_local(fluid_rvoice_t *rvoice)
 
     fluid_normalize_loop_phase(voice, dsp_phase, has_looped);
     voice->phase = dsp_phase;
-    voice->has_looped |= has_looped;
+    voice->has_looped = voice->has_looped || has_looped;
     // Note, there is no need to update the amplitude here. When the voice becomes audible again, the amp will be updated anyway in fluid_rvoice_calc_amp().
     // voice->amp = dsp_amp;
 
@@ -285,7 +285,7 @@ fluid_rvoice_dsp_interpolate_none_local(fluid_rvoice_t *rvoice, fluid_real_t *FL
 
     fluid_normalize_loop_phase(voice, dsp_phase, has_looped);
     voice->phase = dsp_phase;
-    voice->has_looped |= has_looped;
+    voice->has_looped = voice->has_looped || has_looped;
 
     return (dsp_i);
 }
@@ -390,7 +390,7 @@ fluid_rvoice_dsp_interpolate_linear_local(fluid_rvoice_t *rvoice, fluid_real_t *
     } while (dsp_i < FLUID_BUFSIZE); /* break out if filled buffer */
 
     voice->phase = dsp_phase;
-    voice->has_looped |= has_looped;
+    voice->has_looped = voice->has_looped || has_looped;
 
     return (dsp_i);
 }
