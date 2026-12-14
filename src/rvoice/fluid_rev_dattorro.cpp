@@ -162,9 +162,9 @@ void fluid_revmodel_dattorro::update()
     wet2 = wet * ((1.0f - width) / 2.0f);
     decay = 0.2f + roomsize * 0.78f;
     /* Keep a1 = 1 - b0 so the one-pole filters maintain unity DC gain. */
-    predelay.damping.set_ff_coeff(bandwidth);
-    tank_delay[0].damping.set_fb_coeff(damp);
-    tank_delay[2].damping.set_fb_coeff(damp);
+    predelay.damping.set_ff_coeff(static_cast<float>(bandwidth));
+    tank_delay[0].damping.set_fb_coeff(static_cast<float>(damp));
+    tank_delay[2].damping.set_fb_coeff(static_cast<float>(damp));
 }
 
 void fluid_revmodel_dattorro::processmix(const fluid_real_t *in, fluid_real_t *left_out, fluid_real_t *right_out)
