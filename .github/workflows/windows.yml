@@ -41,14 +41,17 @@ jobs:
             osal: "cpp11"
             CFLAGS: "/arch:IA32"
             CXXFLAGS: "/arch:IA32"
-            CMAKEFLAGS: ""
+            # As long as signalsmith auto-downloads code, we cannot guarantee reproducibility of the build.
+            # But this matters for SignPath's code signing.
+            # Therefore, disable signalsmith until https://github.com/Signalsmith-Audio/basics/issues/2 is solved.
+            CMAKEFLAGS: "-Denable-signalsmith=0"
             dep_arch: "x86"
           - platform: x64
             platformAlt: x64
             osal: "cpp11"
             CFLAGS: ""
             CXXFLAGS: ""
-            CMAKEFLAGS: ""
+            CMAKEFLAGS: "-Denable-signalsmith=0"
             dep_arch: "x64"
     
     name: 🔨 MSVC ${{ matrix.platformAlt }} ${{ matrix.osal }}
@@ -224,6 +227,7 @@ jobs:
           -DVCPKG_MANIFEST_MODE=OFF ^
           -DCMAKE_FIND_PACKAGE_PREFER_CONFIG=ON ^
           -Denable-readline=0 -Denable-floats=1 -Denable-jack=0 ^
+          -Denable-signalsmith=0 ^
           -Dosal=cpp11 -DCMAKE_BUILD_TYPE=Release ^
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
           -DCMAKE_VERBOSE_MAKEFILE=1 -DNO_GUI=1 .. || exit /b 1
@@ -501,11 +505,34 @@ jobs:
         path: artifacts
         pattern: fluidsynth-*
         merge-multiple: false
-        
+
+    - name: Upload unsigned artifacts for SignPath
+      id: upload-unsigned-artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: windows-unsigned
+        path: artifacts
+        retention-days: 7
+        if-no-files-found: error
+
+    - name: Sign the build artifacts
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: "${{ secrets.SIGNPATH_API_TOKEN }}"
+        organization-id: "${{ vars.SIGNPATH_ORGANIZATION_ID }}"
+        project-slug: "fluidsynth"
+        artifact-configuration-slug: "windows_generic"
+        signing-policy-slug: "test-signing"
+        github-artifact-id: "${{ steps.upload-unsigned-artifact.outputs.artifact-id }}"
+        wait-for-completion: true
+        wait-for-completion-timeout-in-seconds: 3600
+        output-artifact-directory: output-signed
+
     - name: Create release archives
       run: |
-        cd artifacts
-        ls -la
+        set -euo pipefail
+        ls -R output-signed
+        cd output-signed
         for dir in */; do
             echo "Creating archive for $dir"
             zip -r "${dir%/}.zip" "$dir"
@@ -518,7 +545,7 @@ jobs:
       run: |
         set -euo pipefail
         tag="${GITHUB_REF_NAME}"
-        gh release upload "$tag" artifacts/*.zip --clobber
+        gh release upload "$tag" output-signed/*.zip --clobber
 
   # Create announcement PR in website repository  
   announce-release:
