@@ -30,10 +30,12 @@
 
 #ifdef __cplusplus
 
+#include "fluidsynth_priv.h"
+
 #include <cstdint>
 #include <limits>
 #include <cmath>
-#include <algorithm>
+#include <type_traits>
 
 
 template<typename T>
@@ -69,7 +71,7 @@ T round_clip_to(float x)
     }
 
     x = std::round(x);
-    x = std::clamp(x, fmin, fmax);
+    fluid_clip(x, fmin, fmax);
 
     T i = static_cast<T>(x);
     return i;
