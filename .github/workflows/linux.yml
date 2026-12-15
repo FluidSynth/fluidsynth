@@ -205,3 +205,40 @@ jobs:
 
     - name: Build
       run: cmake --build build
+
+  # Verify that the library builds with the embedded OS abstraction while restricted to strict C++11.
+  build-embedded-cxx11:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Checkout build dependencies
+      # test/manual and signalsmith are not needed for this configuration.
+      run: |
+        git -c submodule.test/manual.update=none \
+            -c submodule.signalsmith-audio-basics.update=none \
+            submodule update --init --depth=1 --recursive
+
+    - name: Configure CMake
+      run: |
+        cmake -S . \
+          -B build \
+          -G Ninja \
+          -DCMAKE_BUILD_TYPE=$BUILD_TYPE \
+          -DCMAKE_CXX_STANDARD=11 \
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+          -DCMAKE_VERBOSE_MAKEFILE=1 \
+          -DCMAKE_POSITION_INDEPENDENT_CODE=1 \
+          -Werror=dev \
+          -Dosal=embedded \
+          -Denable-native-dls=0 \
+          -Denable-signalsmith=0 \
+          -Denable-ladspa=0 \
+          -DNO_GUI=1
+
+    - name: Verify C++11 is used
+      run: grep -q -- '-std=c++11' build/build.ninja
+
+    - name: Build
+      run: cmake --build build
