@@ -507,11 +507,10 @@ Developers:
             <type>str</type>
             <def>alsa (Linux),<br />
                   dsound (Windows),<br />
-                  sndman (MacOS9),<br />
                   coreaudio (Mac OS X),<br />
-                  dart (OS/2)
+                  kai (OS/2; dart if built without KAI)
             </def>
-            <vals>alsa, coreaudio, dart, dsound, file, jack, oboe, opensles, oss, portaudio, pulseaudio, sdl3, sndman, wasapi, waveout</vals>
+            <vals>alsa, coreaudio, dart, dsound, file, jack, kai, oboe, opensles, oss, pipewire, portaudio, pulseaudio, sdl3, wasapi, waveout</vals>
             <desc>
 				The audio system to be used.
 				Some audio drivers support only a subset of audio sample formats.
