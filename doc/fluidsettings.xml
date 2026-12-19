@@ -197,8 +197,8 @@ Developers:
         <setting>
             <name>limiter.output-limit</name>
             <type>num</type>
-            <def>0.99999</def>
-            <min>0.063 (i.e. 240dB of attenuation)</min>
+            <def>0.9999</def>
+            <min>0.063 (i.e. 24dB of attenuation)</min>
             <max>1 (i.e. 0dB of attenuation)</max>
             <desc>
                 Specifies the target output limit of the limiter in linear range and therefore the final output level of fluidsynth's synthesized audio. The audio input for the limiter is amplified by the <code>synth.gain</code> setting.</desc>
