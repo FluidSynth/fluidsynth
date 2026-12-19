@@ -19,6 +19,7 @@
  */
 
 #include "fluid_rev_dattorro.h"
+#include <cmath>
 #include <stdexcept>
 
 
@@ -78,7 +79,20 @@ constexpr float DATTORRO_TAP_S[] =
 
 static int fluid_dattorro_seconds_to_samples(float seconds, fluid_real_t sample_rate)
 {
-    int length = static_cast<int>(seconds * sample_rate + 0.5f);
+    /* A non-finite product (NaN/Inf) would make the float->int conversion
+     * undefined; clamp it defensively. */
+    double samples = static_cast<double>(seconds) * sample_rate + 0.5;
+
+    if(!std::isfinite(samples) || samples < 0.0)
+    {
+        samples = 0.0;
+    }
+    else if(samples > 1e7)
+    {
+        samples = 1e7;
+    }
+
+    int length = static_cast<int>(samples);
     return std::max(length, 1); // prevent zero length delay lines
 }
 

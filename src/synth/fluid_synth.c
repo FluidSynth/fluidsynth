@@ -586,7 +586,17 @@ static void fluid_sample_timer_process(fluid_synth_t *synth)
             continue;
         }
 
-        msec = (long)(1000.0 * ((double)(ticks - st->starttick)) / synth->sample_rate);
+        {
+            double elapsed = 1000.0 * ((double)(ticks - st->starttick)) / synth->sample_rate;
+
+            /* A non-finite sample-rate would make the conversion undefined. */
+            if(!isfinite(elapsed) || elapsed < 0.0)
+            {
+                elapsed = 0.0;
+            }
+
+            msec = (long)elapsed;
+        }
         cont = (*st->callback)(st->data, msec);
 
         if(cont == 0)
@@ -661,7 +671,19 @@ static FLUID_INLINE unsigned int fluid_synth_get_min_note_length_LOCAL(fluid_syn
 {
     int i;
     fluid_settings_getint(synth->settings, "synth.min-note-length", &i);
-    return (unsigned int)(i * synth->sample_rate / 1000.0f);
+
+    {
+        double min_note_length = (double)i * synth->sample_rate / 1000.0f;
+
+        /* A non-finite sample-rate would make the float->unsigned conversion
+         * undefined; a negative product is not representable either. */
+        if(!isfinite(min_note_length) || min_note_length < 0.0)
+        {
+            return 0;
+        }
+
+        return (unsigned int)min_note_length;
+    }
 }
 
 /* Create the default tuning (bank 0, prog 0) and assign it to all channels. See MIDI RP-020:
@@ -6329,7 +6351,7 @@ fluid_synth_reverb_set_param(fluid_synth_t *synth, int fx_group,
 
     /* check if reverb value is in max min range */
     fluid_settings_getnum_range(synth->settings, name[param], &min, &max);
-    if(value  < min || value > max)
+    if(!isfinite(value) || value  < min || value > max)
     {
         FLUID_API_RETURN(FLUID_FAILED);
     }
@@ -6804,6 +6826,13 @@ fluid_synth_chorus_set_param(fluid_synth_t *synth, int fx_group, int param,
     fluid_synth_api_enter(synth);
 
     if(fx_group  < -1 || fx_group >= synth->effects_groups)
+    {
+        FLUID_API_RETURN(FLUID_FAILED);
+    }
+
+    /* Reject non-finite values up front: NaN bypasses the range checks below
+     * and makes the (int) conversion used for the integer parameters undefined. */
+    if(!isfinite(value))
     {
         FLUID_API_RETURN(FLUID_FAILED);
     }

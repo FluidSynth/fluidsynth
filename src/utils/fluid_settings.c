@@ -1367,7 +1367,10 @@ fluid_settings_setnum(fluid_settings_t *settings, const char *name, double val)
 
     setting = &node->num;
 
-    if(val < setting->min || val > setting->max)
+    /* Reject non-finite values explicitly: a NaN compares false against both
+     * bounds and would otherwise be stored and propagated to the DSP, where
+     * converting it to an integer is undefined behaviour. */
+    if(!isfinite(val) || val < setting->min || val > setting->max)
     {
         FLUID_LOG(FLUID_ERR, "requested set value for '%s' out of range", name);
         goto error_recovery;
