@@ -48,6 +48,8 @@ int main(void)
     /* The TCP shell and the config file both parse the argument with strtod,
      * so this is the exact value that used to reach fluid_settings_setnum(). */
     const double nan_from_shell = strtod("nan", NULL);
+    /* INFINITY is C99 only, so obtain infinity at runtime as well. */
+    const double inf_from_shell = strtod("inf", NULL);
 
     TEST_DISABLE_STDOUT_BUFFERING();
 
@@ -65,8 +67,8 @@ int main(void)
     TEST_ASSERT(fluid_settings_setnum(settings, "synth.sample-rate", nan_from_shell) == FLUID_FAILED);
 
     /* 2. Infinities and ordinary out-of-range values must stay rejected ... */
-    TEST_ASSERT(fluid_settings_setnum(settings, "synth.chorus.depth", INFINITY) == FLUID_FAILED);
-    TEST_ASSERT(fluid_settings_setnum(settings, "synth.chorus.depth", -INFINITY) == FLUID_FAILED);
+    TEST_ASSERT(fluid_settings_setnum(settings, "synth.chorus.depth", inf_from_shell) == FLUID_FAILED);
+    TEST_ASSERT(fluid_settings_setnum(settings, "synth.chorus.depth", -inf_from_shell) == FLUID_FAILED);
     TEST_ASSERT(fluid_settings_setnum(settings, "synth.chorus.depth", 1e9) == FLUID_FAILED);
 
     /* 3. ... and valid values must not be over-rejected. */

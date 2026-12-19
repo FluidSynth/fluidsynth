@@ -590,7 +590,7 @@ static void fluid_sample_timer_process(fluid_synth_t *synth)
             double elapsed = 1000.0 * ((double)(ticks - st->starttick)) / synth->sample_rate;
 
             /* A non-finite sample-rate would make the conversion undefined. */
-            if(!isfinite(elapsed) || elapsed < 0.0)
+            if(!FLUID_ISFINITE(elapsed) || elapsed < 0.0)
             {
                 elapsed = 0.0;
             }
@@ -677,7 +677,7 @@ static FLUID_INLINE unsigned int fluid_synth_get_min_note_length_LOCAL(fluid_syn
 
         /* A non-finite sample-rate would make the float->unsigned conversion
          * undefined; a negative product is not representable either. */
-        if(!isfinite(min_note_length) || min_note_length < 0.0)
+        if(!FLUID_ISFINITE(min_note_length) || min_note_length < 0.0)
         {
             return 0;
         }
@@ -6351,7 +6351,7 @@ fluid_synth_reverb_set_param(fluid_synth_t *synth, int fx_group,
 
     /* check if reverb value is in max min range */
     fluid_settings_getnum_range(synth->settings, name[param], &min, &max);
-    if(!isfinite(value) || value  < min || value > max)
+    if(!FLUID_ISFINITE(value) || value  < min || value > max)
     {
         FLUID_API_RETURN(FLUID_FAILED);
     }
@@ -6832,7 +6832,7 @@ fluid_synth_chorus_set_param(fluid_synth_t *synth, int fx_group, int param,
 
     /* Reject non-finite values up front: NaN bypasses the range checks below
      * and makes the (int) conversion used for the integer parameters undefined. */
-    if(!isfinite(value))
+    if(!FLUID_ISFINITE(value))
     {
         FLUID_API_RETURN(FLUID_FAILED);
     }

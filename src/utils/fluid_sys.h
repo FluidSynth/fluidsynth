@@ -122,6 +122,30 @@
 #error "no OS abstraction configured"
 #endif
 
+/* isfinite() and isnan() are C99 macros, provide fallbacks for pure C90 builds */
+#if defined(__cplusplus) || (defined(isfinite) && defined(isnan)) || (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L)
+#define FLUID_ISFINITE(_x)  isfinite(_x)
+#define FLUID_ISNAN(_x)     isnan(_x)
+#else
+/* The volatile copy keeps the compiler from folding the NaN checks away, e.g. with -ffast-math */
+static FLUID_INLINE int fluid_isnan_c90(double x)
+{
+    volatile double y = x;
+    return !(y == y);
+}
+
+/* y - y is NaN for both infinities and NaN, and 0 for any finite value */
+static FLUID_INLINE int fluid_isfinite_c90(double x)
+{
+    volatile double y = x;
+    volatile double diff = y - y;
+    return diff == 0.0;
+}
+
+#define FLUID_ISFINITE(_x)  fluid_isfinite_c90(_x)
+#define FLUID_ISNAN(_x)     fluid_isnan_c90(_x)
+#endif
+
 
 /*
  * CYGWIN has its own version of <windows.h>, which can be

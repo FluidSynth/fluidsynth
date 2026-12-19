@@ -400,7 +400,7 @@ static FLUID_INLINE fluid_real_t get_mod_delay(fluid_chorus_t *chorus,
 
         /* Defense in depth: a non-finite modulation would make the casts
          * below undefined and the resulting read index invalid. */
-        if(!isfinite(out_index))
+        if(!FLUID_ISFINITE(out_index))
         {
             out_index = 0.0f;
         }
@@ -541,7 +541,7 @@ static void update_parameters_from_sample_rate(fluid_chorus_t *chorus)
         double depth_samples = chorus->depth_ms  / 1000.0
                                * chorus->sample_rate;
 
-        if(!isfinite(depth_samples))
+        if(!FLUID_ISFINITE(depth_samples))
         {
             depth_samples = 0.0;
         }
