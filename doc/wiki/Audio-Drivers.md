@@ -16,13 +16,14 @@ platform and FluidSynth version, but also on which driver libraries where availa
 | dsound     | DirectSound              | Windows                                  | Yes                  |
 | file       | Direct file output       | All Platforms                            | No                   |
 | jack       | Jack                     | Linux, Windows                           | Yes                  |
+| kai        | KAI                      | OS/2                                     | No                   |
 | oboe       | Oboe                     | Android                                  | No                   |
 | opensles   | OpenSL ES                | Android                                  | No                   |
 | oss        | Open Sound System        | Linux, Unix                              | No                   |
+| pipewire   | PipeWire                 | Linux                                    | No                   |
 | portaudio  | PortAudio                | Linux, Unix, Windows, macOS, ...         | No                   |
 | pulseaudio | PulseAudio               | Linux                                    | No                   |
-| sdl2       | Simple DirectMedia Layer | Linux, Windows, macOS, iOS, Android, ... | No                   |
-| sndman     | Sound Manager            | Classic Mac OS                           | No                   |
+| sdl3       | Simple DirectMedia Layer | Linux, Windows, macOS, iOS, Android, ... | No                   |
 | wasapi     | WASAPI                   | Windows                                  | Yes                  |
 | waveout    | WaveOut                  | Windows                                  | Yes                  |
 

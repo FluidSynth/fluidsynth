@@ -24,9 +24,9 @@ and a description.
 - waveout: Microsoft WaveOut, alternative to DirectSound (Windows CE x86,
   Windows Mobile 2003 for ARMv5, Windows 98 SE, Windows NT 4.0, Windows XP
   and later)
-- portaudio: PortAudio Library (Mac OS 9 & X, Windows, Linux)
-- sndman: Apple SoundManager (Mac OS Classic)
+- portaudio: PortAudio Library (Mac OS X, Windows, Linux)
 - dart: DART sound driver (OS/2)
+- kai: KAI sound driver (OS/2)
 - opensles: OpenSL ES (Android)
 - oboe: Oboe (Android)
 - sdl3*: Simple DirectMedia Layer (Linux, Windows, Mac OS X, iOS, Android,
