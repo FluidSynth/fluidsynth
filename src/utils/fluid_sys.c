@@ -1893,6 +1893,9 @@ char* fluid_get_windows_error(void)
 }
 #endif
 
+/* Grows the array of strings *current by add (NULL initialised) slots.
+ * On failure *current and *count are left untouched and remain owned by the
+ * caller; it is the caller's responsibility to release them. */
 static int fluid_strallocv_internal(char ***current, int *count, int add)
 {
     int i;
@@ -1901,8 +1904,6 @@ static int fluid_strallocv_internal(char ***current, int *count, int add)
     new = FLUID_REALLOC(*current, sizeof(char *) * (*count + add));
     if (new == NULL)
     {
-        if (*current != NULL)
-            fluid_strfreev_internal(*current);
         return FALSE;
     }
 
@@ -1933,7 +1934,16 @@ int fluid_shell_parse_argv_internal(const char *line, int *argcp, char ***argvp)
     int max = 0;
     char current;
 
-    if (line == NULL || argcp == NULL || argvp == NULL)
+    if (argcp == NULL || argvp == NULL)
+        return FALSE;
+
+    /* Leave the caller's out-parameters in a well-defined state on every
+     * return path: on failure *argvp is NULL and *argcp is 0. Never hand back
+     * a pointer into memory that has already been released. */
+    *argcp = 0;
+    *argvp = NULL;
+
+    if (line == NULL)
         return FALSE;
 
     line_length = strlen(line);
@@ -1943,9 +1953,6 @@ int fluid_shell_parse_argv_internal(const char *line, int *argcp, char ***argvp)
     buffer = (char *)FLUID_MALLOC(line_length + 1);
     if (buffer == NULL)
         return FALSE;
-
-    *argcp = 0;
-    *argvp = NULL;
 
     #define append() buffer[length++] = current;
 
@@ -1984,8 +1991,7 @@ int fluid_shell_parse_argv_internal(const char *line, int *argcp, char ***argvp)
                 if (token == NULL || (*argcp + 1 >= max && !fluid_strallocv_internal(argvp, &max, 10)))
                 {
                     FLUID_FREE(token);
-                    FLUID_FREE(buffer);
-                    return FALSE;
+                    goto error_recovery;
                 }
 
                 buffer[length] = 0;
@@ -2088,15 +2094,24 @@ int fluid_shell_parse_argv_internal(const char *line, int *argcp, char ***argvp)
         }
     } while (current != 0);
 
-    FLUID_FREE(buffer);
+    #undef append
 
+    /* Unterminated quoting or a trailing escape is a parse error. */
     if (state != STATE_NORMAL && state != STATE_COMMENT)
+        goto error_recovery;
+
+    if (*argcp > 0)
     {
-        fluid_strfreev_internal(*argvp);
-        return FALSE;
+        FLUID_FREE(buffer);
+        return TRUE;
     }
 
-    return *argcp > 0;
+error_recovery:
+    FLUID_FREE(buffer);
+    fluid_strfreev_internal(*argvp);
+    *argvp = NULL;
+    *argcp = 0;
+    return FALSE;
 }
 
 void fluid_strfreev_internal(char **argvp)
