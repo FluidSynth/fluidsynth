@@ -567,6 +567,96 @@ fluid_rvoice_dsp_interpolate_4th_order_local(fluid_rvoice_t *rvoice, fluid_real_
     return (dsp_i);
 }
 
+/* Sinc interpolation for looping voices whose loop is shorter than SINC_ORDER - 1 samples.
+ * The guard regions of fluid_rvoice_dsp_interpolate_sinc_local() would overlap for such loops,
+ * so every tap is wrapped into the loop individually instead. */
+template<bool IS_24BIT, int SINC_ORDER>
+static int
+fluid_rvoice_dsp_interpolate_sinc_short_loop_local(fluid_rvoice_t *rvoice, fluid_real_t *FLUID_RESTRICT dsp_buf)
+{
+    fluid_rvoice_dsp_t *voice = &rvoice->dsp;
+    fluid_phase_t dsp_phase = voice->phase;
+    fluid_phase_t dsp_phase_incr;
+    const short int *FLUID_RESTRICT dsp_data = voice->sample->data;
+    const char *FLUID_RESTRICT dsp_data24 = voice->sample->data24;
+    const int start = voice->start;
+    const int loopstart = voice->loopstart;
+    const int loop_len = voice->loopend - voice->loopstart;
+    const unsigned int end_index = voice->loopend - 1;
+    dsp_t dsp_i = 0;
+    // whether the phase has wrapped this cycle
+    bool has_looped = false;
+    // whether taps left of loopstart wrap to the loop end
+    bool wrap_left = voice->has_looped;
+
+    constexpr int half = SINC_ORDER / 2;
+
+    /* Convert playback "speed" floating point value to phase index/fract */
+    fluid_phase_set_float(dsp_phase_incr, voice->phase_incr);
+    /* if phase_incr is not advancing, set it to the minimum fraction value (prevent stuckage) */
+    if (dsp_phase_incr == 0)
+    {
+        fluid_phase_incr(dsp_phase_incr, 1);
+    }
+
+    /* add 1/2 sample to dsp_phase since sinc interpolation is centered on
+     * the (half+1)-th sample point */
+    fluid_phase_incr(dsp_phase, (fluid_phase_t)0x80000000);
+
+    do
+    {
+        auto safe_count = compute_interpolation_steps<false>(dsp_phase, dsp_phase_incr, end_index, dsp_i);
+
+        for(dsp_t k = 0; k < safe_count; k++)
+        {
+            std::array<fluid_real_t, SINC_ORDER> s;
+
+            const auto dsp_phase_local = dsp_phase + dsp_phase_incr * k;
+            const int dsp_phase_index_local = static_cast<int>(fluid_phase_index(dsp_phase_local));
+            for(int j = 0; j < SINC_ORDER; j++)
+            {
+                int idx = dsp_phase_index_local + (j - half);
+
+                if(idx >= loopstart || wrap_left)
+                {
+                    idx = loopstart + ((idx - loopstart) % loop_len + loop_len) % loop_len;
+                }
+                else if(idx < start)
+                {
+                    /* duplicate the start point, like the left guard of the regular renderer */
+                    idx = start;
+                }
+
+                s[j] = fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, idx);
+            }
+
+            const auto x = fluid_phase_fract(dsp_phase_local) * (fluid_real_t)(1.0 / FLUID_FRACT_MAX);
+            dsp_buf[dsp_i + k] = fluid_interp_sinc_kernel<SINC_ORDER>(s, x);
+        }
+
+        dsp_i += safe_count;
+        dsp_phase += dsp_phase_incr * safe_count;
+
+        /* go back to loop start */
+        if(fluid_phase_index(dsp_phase) > end_index)
+        {
+            fluid_wrap_phase<false>(dsp_phase, voice->loopstart, voice->loopend);
+            has_looped = true;
+            wrap_left = true;
+            voice->has_looped = 1;
+        }
+    } while (dsp_i < FLUID_BUFSIZE); /* break out if filled buffer */
+
+    /* sub 1/2 sample from dsp_phase since sinc interpolation is centered on
+     * the (half+1)-th sample point (correct back to real value) */
+    fluid_phase_decr(dsp_phase, (fluid_phase_t)0x80000000);
+
+    fluid_normalize_loop_phase(voice, dsp_phase, has_looped);
+    voice->phase = dsp_phase;
+
+    return (dsp_i);
+}
+
 /* Nth order sinc interpolation (N = SINC_ORDER).
  * Returns number of samples processed (usually FLUID_BUFSIZE but could be
  * smaller if end of sample occurs).
@@ -584,11 +674,17 @@ fluid_rvoice_dsp_interpolate_sinc_local(fluid_rvoice_t *rvoice, fluid_real_t *FL
     static_assert(SINC_ORDER >= 1, "SINC_ORDER must be at least 1");
 
     fluid_rvoice_dsp_t *voice = &rvoice->dsp;
+    const unsigned int loop_len = voice->loopend - voice->loopstart;
+
+    if(LOOPING && loop_len < static_cast<unsigned int>(SINC_ORDER - 1))
+    {
+        return fluid_rvoice_dsp_interpolate_sinc_short_loop_local<IS_24BIT, SINC_ORDER>(rvoice, dsp_buf);
+    }
+
     fluid_phase_t dsp_phase = voice->phase;
     fluid_phase_t dsp_phase_incr;
     const short int *FLUID_RESTRICT dsp_data = voice->sample->data;
     const char *FLUID_RESTRICT dsp_data24 = voice->sample->data24;
-    const unsigned int loop_len = voice->loopend - voice->loopstart;
     dsp_t dsp_i = 0;
     unsigned int start_index, end_index;
     // whether the phase has wrapped this cycle
