@@ -24,6 +24,7 @@
 #include <stdexcept>
 #include <limits>
 #include <array>
+#include <algorithm>
 
 /* ----- constants -------------------------------------------------------- */
 
@@ -750,55 +751,130 @@ static void test_G_high_playback_rate(void)
 
 /* =========================================================================
  * Test H – Short loops
+ *
+ * Loops from FLUID_MIN_LOOP_SIZE up to (and slightly beyond) the stencil size
+ * of the interpolator. Every tap must wrap modulo loop_len within
+ * [loopstart, loopend), and the phase must wrap once its index reaches loopend.
+ * The sample around the loop is poisoned, so any read outside the loop leaks.
+ *
+ * H1: Constant inside the loop        → output == constant
+ * H2: One sine cycle per loop         → output == same cycle tiled to a loop >= stencil size
  * ========================================================================= */
 static void test_H_short_loops(void)
 {
     printf("Test H: Short loops\n");
 
-    std::array<short, SAMPLE_SIZE> data;
-    data.fill(CONST_VAL);
+    constexpr int PAD = 32; /* larger than the widest sinc stencil */
+    constexpr int MAX_LOOP_LEN = 64;
+    constexpr int TOTAL = PAD + MAX_LOOP_LEN + PAD;
+    constexpr int loop_start = PAD;
+    constexpr short POISON = -20000;
+    constexpr int ITERATIONS = 8;
 
     struct
     {
         fluid_interp mode;
-        int min_loop_len;
+        int order;
     } tests[] =
     {
-        { FLUID_INTERP_NONE,     2 },
-        { FLUID_INTERP_LINEAR,   3 },
-        { FLUID_INTERP_4THORDER, 5 },
+        { FLUID_INTERP_NONE,     1 },
+        { FLUID_INTERP_LINEAR,   2 },
+        { FLUID_INTERP_4THORDER, 4 },
         { FLUID_INTERP_MID,      11},
         { FLUID_INTERP_HIGH,     17},
         { FLUID_INTERP_HIGHEST,  25},
     };
 
-    for(size_t t = 0; t < FLUID_N_ELEMENTS(tests); t++)
-    {
-        int loop_start = 10;
-        int loop_end = loop_start + tests[t].min_loop_len;
+    // Use non-integer increments to give misread taps a weight.
+    // 0.1: the value from #1955: Small steps put several output samples inside each guard sub-region (start_index + i, end_index + 1 + e), so every step of the left and right guard loops gets exercised. It also reproduces the reported dead zone and the skipped loop start.
+    // 0.37: a step that doesn't divide evenly into the loop lengths or into 1. Successive fractions keep landing on different interpolation table rows, and each loop wrap happens at a different fraction
+    // 1.7: larger than 1, so one step can jump over whole guard sub-regions, and some regions get zero steps
+    constexpr const std::array<double, 3> incrs = { 0.1, 0.37, 1.7 };
 
+    using out_buf_t = std::array<fluid_real_t, ITERATIONS * FLUID_BUFSIZE>;
+
+    auto render = [&](short *data, int loop_len, double incr, fluid_interp mode, out_buf_t &out)
+    {
+        const int loop_end = loop_start + loop_len;
         fluid_rvoice_t  rvoice;
         fluid_sample_t  samp;
-        std::array<fluid_real_t, FLUID_BUFSIZE> buf;
-        buf.fill(0);
+        out.fill(0);
 
-        setup_rvoice_16bit(&rvoice, &samp, data.data(),
-                           (double)loop_start, 0.5,
-                           loop_start, loop_end,
-                           1, tests[t].mode);
+        setup_rvoice(&rvoice, &samp, data, nullptr,
+                     (double)loop_start, incr,
+                     0, TOTAL - 1,
+                     loop_start, loop_end,
+                     1, mode);
 
-        int count = fluid_rvoice_dsp_interpolate_force_mode(&rvoice, buf.data(), /*looping=*/1, rvoice.dsp.interp_method);
-        TEST_ASSERT(count == FLUID_BUFSIZE);
-
-        fluid_real_t tol = get_tolerance(tests[t].mode, true);
-
-        for(int i = 0; i < count; i++)
+        for(int iter = 0; iter < ITERATIONS; iter++)
         {
-            test_sample_eq(buf[i], (fluid_real_t)CONST_VAL, tol, i);
-        }
+            int count = fluid_rvoice_dsp_interpolate_force_mode(&rvoice, out.data() + iter * FLUID_BUFSIZE, /*looping=*/1, mode);
+            TEST_ASSERT(count == FLUID_BUFSIZE);
 
-        printf("  %s (loop_len=%d): PASS\n",
-               interp_name(tests[t].mode), tests[t].min_loop_len);
+            const unsigned int index = fluid_phase_index(rvoice.dsp.phase);
+
+            if(index < (unsigned)loop_start || index >= (unsigned)loop_end)
+            {
+                fprintf(stderr, "FAIL: %s (loop_len=%d, incr=%.2f): phase index %u outside [%d, %d)\n",
+                        interp_name(mode), loop_len, incr, index, loop_start, loop_end);
+                TEST_ASSERT(0);
+            }
+        }
+    };
+
+    for(size_t t = 0; t < FLUID_N_ELEMENTS(tests); t++)
+    {
+        const fluid_interp mode = tests[t].mode;
+        const int order = tests[t].order;
+        const fluid_real_t tol = get_tolerance(mode, true);
+
+        printf("  %s:\n", interp_name(mode));
+
+        for(int loop_len = FLUID_MIN_LOOP_SIZE; loop_len <= order + 1; loop_len++)
+        {
+            /* number of cycles to make the reference loop at least as long as the stencil */
+            const int tiles = (order + loop_len - 1) / loop_len;
+            TEST_ASSERT(tiles * loop_len <= MAX_LOOP_LEN);
+
+            for(double incr : incrs)
+            {
+                std::array<short, TOTAL> data;
+                out_buf_t out;
+
+                /* H1: constant loop */
+                data.fill(POISON);
+                std::fill(data.begin() + loop_start, data.begin() + loop_start + loop_len, CONST_VAL);
+
+                render(data.data(), loop_len, incr, mode, out);
+
+                for(size_t i = 0; i < out.size(); i++)
+                {
+                    test_sample_eq(out[i], (fluid_real_t)CONST_VAL, tol, (int)i);
+                }
+
+                /* H2: single sine cycle vs. the same cycle tiled */
+                if(tiles > 1)
+                {
+                    out_buf_t ref;
+
+                    data.fill(POISON);
+                    for(int i = 0; i < tiles * loop_len; i++)
+                    {
+                        data[loop_start + i] = (short)std::lrint(10000.0 * std::sin(2.0 * M_PI * (i % loop_len) / loop_len + 0.5));
+                    }
+
+                    render(data.data(), tiles * loop_len, incr, mode, ref);
+                    render(data.data(), loop_len, incr, mode, out);
+
+                    for(size_t i = 0; i < out.size(); i++)
+                    {
+                        test_sample_eq(out[i], ref[i] / DSP_SCALE, TOL_POLY, (int)i);
+                    }
+                }
+            }
+
+            printf("    loop_len=%d: PASS\n", loop_len);
+        }
     }
 }
 
