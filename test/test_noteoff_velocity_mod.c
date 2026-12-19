@@ -13,6 +13,8 @@ enum { Polyphony = 64, Chan = 0, Key = 60 };
 
 static const fluid_real_t Range = 128.0;
 static const double Amount = 960.0;
+/* loose enough for the rounding errors of single precision builds (enable-floats) */
+static const double Eps = 1e-3;
 
 static const int Mapping[] = {FLUID_MOD_SWITCH, FLUID_MOD_LINEAR, FLUID_MOD_CONCAVE, FLUID_MOD_CONVEX};
 static const int Polar[] = {FLUID_MOD_UNIPOLAR, FLUID_MOD_BIPOLAR};
@@ -31,7 +33,7 @@ static void assert_mod_value(fluid_synth_t *synth, double expected)
     {
         if(fluid_voice_get_key(voices[i]) == Key)
         {
-            TEST_ASSERT(fabs(voices[i]->gen[GEN_FILTERQ].mod - expected) < 1e-6);
+            TEST_ASSERT(fabs(voices[i]->gen[GEN_FILTERQ].mod - expected) < Eps);
             count++;
         }
     }
