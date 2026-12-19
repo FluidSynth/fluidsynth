@@ -1044,11 +1044,8 @@ DECLARE_FLUID_RVOICE_FUNCTION(fluid_rvoice_mixer_set_limiter_params)
 
     if(!active)
     {
-        if(mixer->limiter != NULL)
-        {
-            delete_fluid_limiter(mixer->limiter);
-            mixer->limiter = NULL;
-        }
+        delete_fluid_limiter(mixer->limiter);
+        mixer->limiter = NULL;
         return;
     }
 

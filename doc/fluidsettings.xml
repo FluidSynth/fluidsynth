@@ -176,7 +176,7 @@ Developers:
             <max>250</max>
             <realtime/>
             <desc>
-                When the limiter "sees" an incoming gain-peak, the attack specifies the look-ahead time in milliseconds, i.e. how much time before that peak the output gain will start to be reduced. Higher values allow the limiter to react more smoothly, but also increase latency because the generated audio must be delayed accordingly. Changing this setting at runtime smoothly cross-fades to the new look-ahead latency.</desc>
+                When the limiter "sees" an incoming gain-peak, the attack specifies the look-ahead time in milliseconds, i.e. how much time before that peak the output gain will start to be reduced. Higher values allow the limiter to react more smoothly, but also increase latency because the generated audio must be delayed accordingly. Changing this setting at runtime cross-fades to the new look-ahead latency, which may cause a brief level fluctuation or transient overshoot (especially when increasing the attack substantially right after enabling the limiter).</desc>
         </setting>
         <setting>
             <name>limiter.hold</name>
