@@ -429,8 +429,9 @@ static FLUID_INLINE fluid_real_t get_mod_delay(fluid_chorus_t *chorus,
              * line */
             if(mod->line_out < 0)
             {
-                mod->line_out %= chorus->size;
-                mod->line_out += chorus->size;
+                /* unsigned negation is well defined, even for INT_MIN */
+                unsigned int rem = (0u - (unsigned int)mod->line_out) % (unsigned int)chorus->size;
+                mod->line_out = rem ? chorus->size - (int)rem : 0;
             }
         }
 
