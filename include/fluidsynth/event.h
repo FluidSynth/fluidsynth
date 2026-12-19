@@ -86,6 +86,7 @@ FLUIDSYNTH_API void fluid_event_note(fluid_event_t *evt, int channel,
 
 FLUIDSYNTH_API void fluid_event_noteon(fluid_event_t *evt, int channel, short key, short vel);
 FLUIDSYNTH_API void fluid_event_noteoff(fluid_event_t *evt, int channel, short key);
+FLUIDSYNTH_API void fluid_event_noteoff2(fluid_event_t *evt, int channel, short key, short vel);
 FLUIDSYNTH_API void fluid_event_all_sounds_off(fluid_event_t *evt, int channel);
 FLUIDSYNTH_API void fluid_event_all_notes_off(fluid_event_t *evt, int channel);
 
