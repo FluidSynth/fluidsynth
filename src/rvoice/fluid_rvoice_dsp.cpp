@@ -467,11 +467,14 @@ fluid_rvoice_dsp_interpolate_4th_order_local(fluid_rvoice_t *rvoice, fluid_real_
 
         for(; safe_count--; dsp_i++)
         {
+            fluid_real_t next_next_sample = LOOPING && dsp_phase_index + 2 >= voice->loopend
+                                         ? end_point1
+                                         : fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, dsp_phase_index + 2);
             fluid_real_t sample = interp_cubic(
                                       start_point,
                                       fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, dsp_phase_index),
                                       fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, dsp_phase_index + 1),
-                                      fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, dsp_phase_index + 2));
+                                      next_next_sample);
 
             dsp_buf[dsp_i] = sample;
 
