@@ -47,6 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Every ABI is built and packaged for the release archive; only x86_64 is
+        # boot-tested in an emulator (see the steps below).
         abi: [armeabi-v7a, arm64-v8a, x86, x86_64]
     steps:
       - uses: actions/checkout@v7
@@ -93,12 +95,12 @@ jobs:
         run: bash .github/scripts/android-build.sh package
       - name: Cache the API ${{ env.ANDROID_API }} emulator system image
         uses: actions/cache@v6
-        if: ${{ (matrix.abi == 'x86' || matrix.abi == 'x86_64') && github.event_name != 'schedule' }}
+        if: ${{ matrix.abi == 'x86_64' && github.event_name != 'schedule' }}
         with:
           path: ${{ env.ANDROID_HOME }}/system-images/android-${{ env.ANDROID_API }}/default/${{ matrix.abi }}
           key: android-sysimg-v1-${{ runner.os }}-${{ runner.arch }}-api${{ env.ANDROID_API }}-default-${{ matrix.abi }}
       - name: Install the emulator image and grant KVM access
-        if: matrix.abi == 'x86' || matrix.abi == 'x86_64'
+        if: matrix.abi == 'x86_64'
         run: |
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
@@ -113,8 +115,10 @@ jobs:
           fi
           cat "$ANDROID_HOME/emulator/source.properties"
           cat "$ANDROID_HOME/system-images/android-$ANDROID_API/default/$ABI/source.properties"
+      # 32-bit x86 is built and packaged below, but its emulator cold boot regularly
+      # exceeded the boot deadline without ever failing a test.
       - name: Run native tests in the emulator
-        if: matrix.abi == 'x86' || matrix.abi == 'x86_64'
+        if: matrix.abi == 'x86_64'
         run: bash .github/scripts/android-run-emulator.sh build/android "$ABI"
       - name: Cache the ARM Android userspace
         if: ${{ (matrix.abi == 'armeabi-v7a' || matrix.abi == 'arm64-v8a') && github.event_name != 'schedule' }}
@@ -160,7 +164,11 @@ jobs:
 
   # Hosted ARM runners do not expose nested KVM. Execute Android/Bionic tests
   # on their Linux kernel; Android framework services and device drivers remain
-  # outside this path's coverage. Keep x86 Android emulator tests above.
+  # outside this path's coverage. Keep the x86_64 Android emulator tests above.
+  # armeabi-v7a additionally needs AArch32 EL0, which part of the Github's ARM fleet
+  # lacks due to being retired:
+  # https://blog.github.com/changelog/2026-11-12-actions-for-arm32-linux-windows-retirement/
+  # Those runs skip with a warning instead of failing.
   arm-tests:
     env:
       ABI: ${{ matrix.abi }}

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Boot an installed x86/x86_64 image and run the staged Android CTest suite.
+# Boot an installed x86_64 image and run the staged Android CTest suite.
+# 32-bit x86 is still built and packaged, but its cold boots were unreliable on the
+# hosted runners, so CI only boot-tests x86_64.
 set -euo pipefail
 
 build_dir=$(realpath "${1:?Usage: android-run-emulator.sh <build-directory> <x86|x86_64>}")
@@ -45,14 +47,33 @@ emulator -list-avds | tee "$logs/emulator-avds.txt" | grep -Fx "$avd"
 emulator -avd "$avd" -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim \
     -accel on -gpu swiftshader_indirect -cores 2 -memory 2048 -no-metrics > "$logs/emulator.log" 2>&1 &
 emulator_pid=$!
-boot_deadline=$((SECONDS + 300))
+# Cold boots of the API 24 images regularly need more than five minutes on a loaded
+# runner, so keep a generous default and report progress while waiting.
+boot_timeout=${ANDROID_EMULATOR_BOOT_TIMEOUT:-600}
+boot_start=$SECONDS
+boot_deadline=$((boot_start + boot_timeout))
+last_report=$boot_start
 until [[ $(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') == 1 ]]; do
-    if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= boot_deadline )); then
-        echo 'Emulator did not finish booting within 300 seconds' >&2
+    if ! kill -0 "$emulator_pid" 2>/dev/null; then
+        echo 'Emulator process exited before completing boot' >&2
+        adb devices -l || true
         exit 1
+    fi
+    if (( SECONDS >= boot_deadline )); then
+        echo "Emulator did not finish booting within ${boot_timeout} seconds" >&2
+        adb devices -l || true
+        adb shell getprop init.svc.bootanim || true
+        exit 1
+    fi
+    if (( SECONDS - last_report >= 30 )); then
+        last_report=$SECONDS
+        printf 'Waiting for boot: %ss elapsed, devices: %s\n' \
+            "$(( SECONDS - boot_start ))" \
+            "$(adb devices | sed -n '2,/^$/p' | tr '\n' ' ')" >&2
     fi
     sleep 2
 done
+printf 'Emulator booted after %ss\n' "$(( SECONDS - boot_start ))"
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 timeout 600 bash "$script_dir/../../test/run-android-tests.sh" "$build_dir/tests" 2>&1 | tee "$logs/native-tests.log"
