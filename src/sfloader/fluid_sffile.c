@@ -2669,7 +2669,7 @@ static FLUID_INLINE int16_t fluid_sf3_float_to_s16(float sample)
 /* Numeric fallback for excess precision (e.g. x87) or other float formats. */
 static FLUID_INLINE int16_t fluid_sf3_float_to_s16(float sample)
 {
-    if(isnan(sample))
+    if(FLUID_ISNAN(sample))
     {
         return 0;
     }

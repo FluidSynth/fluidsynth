@@ -398,6 +398,13 @@ static FLUID_INLINE fluid_real_t get_mod_delay(fluid_chorus_t *chorus,
                         get_mod_triang(&mod->triang) * chorus->mod_depth;
         }
 
+        /* Defense in depth: a non-finite modulation would make the casts
+         * below undefined and the resulting read index invalid. */
+        if(!FLUID_ISFINITE(out_index))
+        {
+            out_index = 0.0f;
+        }
+
         /* extracts integer part in int_out_index */
         if(out_index >= 0.0f)
         {
@@ -407,7 +414,7 @@ static FLUID_INLINE fluid_real_t get_mod_delay(fluid_chorus_t *chorus,
             /* Boundary check and circular motion as needed */
             if((mod->line_out = int_out_index) >= chorus->size)
             {
-                mod->line_out -= chorus->size;
+                mod->line_out %= chorus->size;
             }
         }
         else /* negative */
@@ -416,6 +423,16 @@ static FLUID_INLINE fluid_real_t get_mod_delay(fluid_chorus_t *chorus,
             /* forces read index (line_out) with integer modulation value  */
             /* circular motion as needed */
             mod->line_out   = int_out_index + chorus->size;
+
+            /* the modulation is normally bounded, but normalize defensively so
+             * that an out-of-range index can never index outside the delay
+             * line */
+            if(mod->line_out < 0)
+            {
+                /* unsigned negation is well defined, even for INT_MIN */
+                unsigned int rem = (0u - (unsigned int)mod->line_out) % (unsigned int)chorus->size;
+                mod->line_out = rem ? chorus->size - (int)rem : 0;
+            }
         }
 
         /* extracts fractionnal part. (it will be used when interpolating
@@ -517,9 +534,20 @@ static void update_parameters_from_sample_rate(fluid_chorus_t *chorus)
     int i;
 
     /* initialize modulation depth (peak to peak) (in samples) */
-    /* convert modulation depth in ms to sample number */
-    chorus->mod_depth = (int)(chorus->depth_ms  / 1000.0
-                              * chorus->sample_rate);
+    /* convert modulation depth in ms to sample number. Non-finite inputs
+     * (NaN/Inf) would make the float->int conversion undefined, so treat them
+     * as zero depth. */
+    {
+        double depth_samples = chorus->depth_ms  / 1000.0
+                               * chorus->sample_rate;
+
+        if(!FLUID_ISFINITE(depth_samples))
+        {
+            depth_samples = 0.0;
+        }
+
+        chorus->mod_depth = (int)depth_samples;
+    }
 
     /* the delay line is fixed. So we reduce mod_depth (if necessary) */
     if(chorus->mod_depth > MAX_SAMPLES)
