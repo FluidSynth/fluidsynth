@@ -24,13 +24,42 @@
 #include <map>
 #include <mutex>
 #include <new>
+#include <string>
+#include <system_error>
 #include <thread>
+
+#if !defined(_WIN32)
+#include <stdlib.h>
+#endif
 
 static std::mutex atomic_lock;
 fluid_mutex_t _atomic_lock = &atomic_lock;
 
 static thread_local std::map<fluid_private_t, void *> private_data;
 
+
+const char *fluid_strerror(int error)
+{
+#if !defined(_WIN32)
+    // the returned pointer stays valid until the next call from the same thread
+    static thread_local std::string msg;
+    msg = std::generic_category().message(error);
+    return msg.c_str();
+#else
+    FLUID_LOG(STUB_FUNCTION_LOG_LEVEL, "function fluid_strerror is a stub, always returning \"stub\"");
+    return "stub";
+#endif
+}
+
+int fluid_setenv(const char *name, const char *value, int overwrite)
+{
+#if !defined(_WIN32)
+    return setenv(name, value, overwrite);
+#else
+    FLUID_LOG(STUB_FUNCTION_LOG_LEVEL, "function fluid_setenv is a stub, always returning -1");
+    return -1;
+#endif
+}
 
 void fluid_msleep(unsigned int msecs)
 {
