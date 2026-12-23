@@ -139,10 +139,15 @@ int main() {
     message(
       STATUS
         "Cross-compiling without pkg-config - cannot check for external sndfile libraries."
-        "If you have the upstream CMake config set CMAKE_FIND_PACKAGE_PREFER_CONFIG to true for accurate results."
+        " If you have the upstream CMake config set CMAKE_FIND_PACKAGE_PREFER_CONFIG to true for accurate results."
+        " Otherwise set SndFile_WITH_EXTERNAL_LIBS and SndFile_WITH_MPEG to what sndfile was built with."
     )
-    set(SndFile_WITH_EXTERNAL_LIBS FALSE)
-    set(SndFile_WITH_MPEG FALSE)
+    if(NOT DEFINED SndFile_WITH_EXTERNAL_LIBS)
+      set(SndFile_WITH_EXTERNAL_LIBS FALSE)
+    endif()
+    if(NOT DEFINED SndFile_WITH_MPEG)
+      set(SndFile_WITH_MPEG FALSE)
+    endif()
   endif()
 endif()
 
