@@ -2323,12 +2323,12 @@ void delete_zone(SFZone *zone)
 /* preset sort function, first by bank, then by preset # */
 static int preset_compare_func(const void *a, const void *b)
 {
-    int aval, bval;
+    uint32_t aval, bval;
 
-    aval = (int)(((const SFPreset *)a)->bank) << 16 | ((const SFPreset *)a)->prenum;
-    bval = (int)(((const SFPreset *)b)->bank) << 16 | ((const SFPreset *)b)->prenum;
+    aval = ((uint32_t)(((const SFPreset *)a)->bank) << 16) | ((const SFPreset *)a)->prenum;
+    bval = ((uint32_t)(((const SFPreset *)b)->bank) << 16) | ((const SFPreset *)b)->prenum;
 
-    return (aval - bval);
+    return (aval > bval) - (aval < bval);
 }
 
 /* Find a generator by its id in the passed in list.
