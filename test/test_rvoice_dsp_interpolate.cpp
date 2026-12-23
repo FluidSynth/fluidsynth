@@ -1879,17 +1879,19 @@ static void test_Q_switch_rounded_to_truncating_after_loop_wrap(void)
  * Any read outside [start, end] leaks a poison value into the constant output.
  * Unlike test P, the phases are fractional, so the taps beyond the center
  * have a non-zero weight.
+ * A voice start close to the end makes the start stage of the interpolators reach it.
  * ========================================================================= */
-static void test_R_no_reads_beyond_sample_end(void)
+static void test_R_no_reads_beyond_sample_end(int start_offset)
 {
-    printf("Test R: No reads beyond sample end\n");
+    printf("Test R: No reads beyond sample end (start offset %d)\n", start_offset);
 
     constexpr int PAD = 32; /* larger than the widest sinc stencil */
     constexpr int TOTAL = PAD + SAMPLE_SIZE + PAD;
     constexpr int START = PAD;
     constexpr int END = PAD + SAMPLE_SIZE - 1;
     constexpr short POISON = -20000;
-    constexpr double phase_start = END - 10 + 0.1;
+    const int voice_start = START + start_offset;
+    const double phase_start = std::max(voice_start, END - 10) + 0.1;
     constexpr double phase_incr = 0.37;
 
     std::array<short, TOTAL> data;
@@ -1919,7 +1921,7 @@ static void test_R_no_reads_beyond_sample_end(void)
 
         setup_rvoice(&rvoice, &samp, data.data(), nullptr,
                      phase_start, phase_incr,
-                     START, END,
+                     voice_start, END,
                      START, END + 1,
                      0, mode);
 
@@ -1949,7 +1951,7 @@ static void test_R_no_reads_beyond_sample_end(void)
 
             setup_rvoice(&rvoice, &samp, data.data(), nullptr,
                          phase_start, phase_incr,
-                         START, END,
+                         voice_start, END,
                          START, END + 1,
                          has_looped, mode);
 
@@ -2034,7 +2036,11 @@ int main(void)
     test_Q_switch_rounded_to_truncating_after_loop_wrap();
     printf("\n");
 
-    test_R_no_reads_beyond_sample_end();
+    test_R_no_reads_beyond_sample_end(0);
+    printf("\n");
+
+    // This is to catch GHSA-666w-jpf6-xgc5
+    test_R_no_reads_beyond_sample_end(SAMPLE_SIZE - 2);
     printf("\n");
 
     printf("========================================\n");
