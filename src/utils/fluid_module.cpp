@@ -47,12 +47,16 @@ struct _fluid_module_t
 #endif
 };
 
-/* Per-thread last-error string, mirroring gmodule's behaviour */
-static thread_local std::string fluid_module_last_error;
+static std::string& get_last_error()
+{
+    /* Per-thread last-error string, mirroring gmodule's behaviour */
+    thread_local std::string fluid_module_last_error;
+    return fluid_module_last_error;
+}
 
 static void set_module_error(std::string msg)
 {
-    fluid_module_last_error = std::move(msg);
+    get_last_error() = std::move(msg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -116,7 +120,7 @@ fluid_module_t *fluid_module_open(const char *name)
 
     mod->name   = name;
     mod->handle = handle;
-    fluid_module_last_error.clear();
+    get_last_error().clear();
     return mod;
 }
 
@@ -152,7 +156,7 @@ int fluid_module_close(fluid_module_t *mod)
 
 const char *fluid_module_error(void)
 {
-    return fluid_module_last_error.c_str();
+    return get_last_error().c_str();
 }
 
 const char *fluid_module_name(fluid_module_t *mod)
@@ -190,6 +194,6 @@ int fluid_module_symbol(fluid_module_t *mod, const char *name, void **ptr)
     *ptr = sym;
 #endif
 
-    fluid_module_last_error.clear();
+    get_last_error().clear();
     return 1;
 }
