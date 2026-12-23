@@ -624,8 +624,9 @@ fluid_voice_calculate_runtime_synthesis_parameters(fluid_voice_t *voice)
         fluid_real_t modval = fluid_mod_get_value(mod, voice);
         int dest_gen_index = mod->dest;
         fluid_gen_t *dest_gen = &voice->gen[dest_gen_index];
+        //fluid_dump_modulator(mod);
+        //FLUID_LOG(FLUID_DBG, "modval %f + dest_gen->mod %f", modval, dest_gen->mod);
         dest_gen->mod += modval;
-        /*      fluid_dump_modulator(mod); */
     }
 
     /* Now the generators are initialized, nominal and modulation value.
