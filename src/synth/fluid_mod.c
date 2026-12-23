@@ -263,6 +263,10 @@ fluid_mod_get_source_value(const unsigned char mod_src,
             val = *range;
             break;
 
+        case FLUID_MOD_NOTEOFF_VELOCITY:
+            val = voice->noteoff_vel;
+            break;
+
         case FLUID_MOD_VELOCITY:
             val = fluid_voice_get_actual_velocity(voice);
             break;
@@ -415,6 +419,18 @@ fluid_mod_transform_source_value(fluid_mod_t* mod, fluid_real_t val, const fluid
 }
 
 /*
+ * Returns TRUE if the given source is the note-off velocity and the voice has
+ * not received its noteoff yet. The mapped value of such a source is zero.
+ */
+static int
+fluid_mod_is_noteoff_pending(unsigned char mod_src, unsigned char mod_flags, const fluid_voice_t *voice)
+{
+    return ((mod_flags & FLUID_MOD_CC) == 0)
+           && (mod_src == FLUID_MOD_NOTEOFF_VELOCITY)
+           && (voice->noteoff_vel < 0);
+}
+
+/*
  * fluid_mod_get_value.
  * Computes and return modulator output following SF2.01
  * (See SoundFont Modulator Controller Model Chapter 9.5).
@@ -479,6 +495,14 @@ fluid_mod_get_value(fluid_mod_t *mod, fluid_voice_t *voice)
             return (fluid_real_t) mod->amount / 2.0;
         */
         // S. Christian Collins' mod, to stop forcing velocity based filtering
+        return 0;
+    }
+
+    /* A note-off velocity source disables the modulator until the noteoff arrives,
+     * regardless of the mapping */
+    if(fluid_mod_is_noteoff_pending(mod->src1, mod->flags1, voice)
+            || fluid_mod_is_noteoff_pending(mod->src2, mod->flags2, voice))
+    {
         return 0;
     }
 
@@ -608,6 +632,7 @@ fluid_mod_check_non_cc_source(const fluid_mod_t *mod, unsigned char src1_select)
     return(((flags & FLUID_MOD_CC) != 0)  /* src is a CC */
            /* SF2.01 section 8.2.1: Constant value */
            || ((src == FLUID_MOD_NONE)
+               || (src == FLUID_MOD_NOTEOFF_VELOCITY) /* Note-off velocity */
                || (src == FLUID_MOD_VELOCITY)        /* Note-on velocity */
                || (src == FLUID_MOD_KEY)             /* Note-on key number */
                || (src == FLUID_MOD_KEYPRESSURE)     /* Poly pressure */
@@ -817,6 +842,10 @@ void fluid_dump_modulator(fluid_mod_t *mod)
         {
         case FLUID_MOD_NONE:
             printf("None");
+            break;
+
+        case FLUID_MOD_NOTEOFF_VELOCITY:
+            printf("note-off velocity");
             break;
 
         case FLUID_MOD_VELOCITY:
