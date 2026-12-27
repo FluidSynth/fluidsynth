@@ -13,8 +13,6 @@ ProtectSystem=full
 ProtectHome=read-only
 ProtectHostname=true
 ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectKernelLogs=true
 ProtectControlGroups=true
 # end of automatic additions
 # required in order for the above sandboxing options to work on a user unit
