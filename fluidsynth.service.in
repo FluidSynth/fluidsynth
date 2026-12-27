@@ -13,6 +13,11 @@ ProtectSystem=full
 ProtectHome=read-only
 ProtectHostname=true
 ProtectKernelTunables=true
+# ProtectKernelModules= and ProtectKernelLogs= are intentionally
+# omitted: they drop CAP_SYS_MODULE/CAP_SYSLOG from the bounding
+# set, which fails with EPERM in user units when unprivileged user
+# namespaces are restricted (e.g. Ubuntu with
+# kernel.apparmor_restrict_unprivileged_userns=1).
 ProtectControlGroups=true
 # end of automatic additions
 # required in order for the above sandboxing options to work on a user unit
