@@ -52,7 +52,8 @@ Feel free to add your application to this page if it *uses* FluidSynth. For musi
   * [ScoreDate](https://github.com/shlomiv/ScoreDate) - open source software written in Java that helps musicians to learn music reading and ear training. 
   * [ScummVM](http://www.scummvm.org/) - program which allows you to run certain classic graphical point-and-click adventure games. 
   * [Simutrans](https://www.simutrans.com/en/) - this game is a freeware and open-source transportation simulator. Your goal is to establish a successful transport company. Transport passengers, mail and goods by rail, road, ship, and even air. Interconnect districts, cities, public buildings, industries and tourist attractions by building a transport network.
-  * [SoundFont-Midi-Player](https://play.google.com/store/apps/details?id=org.greh.soundfontmidiplayer) - Android MIDI player app with fast switching of SoundFont files. 
+  * [SoundFont-Midi-Player](https://play.google.com/store/apps/details?id=org.greh.soundfontmidiplayer) - Android MIDI player app with fast switching of SoundFont files.
+  * SRA (Software-based Real-time Arranger) ([Live Demo](https://imzzdenis.github.io/sra_web/), [Desktop](https://github.com/imzzdenis/sra_desktop), [Android](https://github.com/imzzdenis/sra_android), [Web](https://github.com/imzzdenis/sra_web)) - Free and open-source real-time auto-accompaniment software supporting Yamaha and Roland style files, powered by FluidSynth.
   * [Swami](https://github.com/swami/swami) - collection of software projects for editing and sharing instruments by Josh Green. 
   * [The Miditzer](https://miditzer.org/) - computer program for PC's that lets you recreate a Wurlitzer Style 216 theater organ. 
   * [TuxGuitar](http://www.tuxguitar.com.ar/) - multi-track guitar tablature editor and player that supports many tablature file formats. 
