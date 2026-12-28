@@ -1316,6 +1316,23 @@ fluid_ostream_printf(fluid_ostream_t out, const char *format, ...)
     buf[4095] = 0;
 
 #ifndef _WIN32
+#ifdef MSG_NOSIGNAL
+    {
+        /* Never raise SIGPIPE for a closed peer; report the error instead. */
+        ssize_t sent = send(out, buf, len, MSG_NOSIGNAL);
+
+        if(sent >= 0)
+        {
+            return (int)sent;
+        }
+
+        /* Not a socket: fall through to write() for pipes/files. */
+        if(errno != ENOTSOCK && errno != EINVAL)
+        {
+            return -1;
+        }
+    }
+#endif
     return write(out, buf, FLUID_STRLEN(buf));
 #else
     {
@@ -1363,6 +1380,11 @@ static int fluid_socket_init(void)
         return FLUID_FAILED;
     }
 
+#else
+    /* A command-shell client may close its socket before the reply is
+     * written. Without this, the default SIGPIPE disposition would terminate
+     * the whole process on the next write to that socket. */
+    signal(SIGPIPE, SIG_IGN);
 #endif
 
     return FLUID_OK;
