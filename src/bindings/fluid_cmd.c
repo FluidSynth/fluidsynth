@@ -1536,9 +1536,9 @@ fluid_handle_set(void *data, int ac, char **av, fluid_ostream_t out)
 {
     FLUID_ENTRY_COMMAND(data);
     int hints;
-    int ival, icur;
-    double fval, fcur;
-    char *scur;
+    int ival = 0, icur = 0;
+    double fval = 0.0, fcur = 0.0;
+    char *scur = NULL;
     int ret = FLUID_FAILED;
 
     if(ac < 2)
@@ -1594,9 +1594,8 @@ fluid_handle_set(void *data, int ac, char **av, fluid_ostream_t out)
         break;
 
     case FLUID_STR_TYPE:
-        fluid_settings_dupstr(handler->settings, av[0], &scur);
-
-        if(scur && !FLUID_STRCMP(scur, av[1]))
+        if(fluid_settings_dupstr(handler->settings, av[0], &scur) == FLUID_OK
+                && !FLUID_STRCMP(scur, av[1]))
         {
             FLUID_FREE(scur);
             return FLUID_OK;

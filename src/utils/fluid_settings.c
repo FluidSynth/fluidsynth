@@ -1087,7 +1087,8 @@ fluid_settings_copystr(fluid_settings_t *settings, const char *name,
  * @param settings a settings object
  * @param name a setting's name
  * @param str Location to store pointer to allocated duplicate string
- * @return #FLUID_OK if the value exists and was successfully duplicated, #FLUID_FAILED otherwise
+ * @return #FLUID_OK if the value exists and was successfully duplicated, #FLUID_FAILED otherwise.
+ *   On failure, including when the setting currently has no (NULL) value, *str is set to NULL.
  *
  * Like fluid_settings_copystr() but allocates a new copy of the string.  Caller
  * owns the string and should free it with fluid_free() when done using it.
@@ -1105,6 +1106,8 @@ fluid_settings_dupstr(fluid_settings_t *settings, const char *name, char **str)
     fluid_return_val_if_fail(name[0] != '\0', retval);
     fluid_return_val_if_fail(str != NULL, retval);
 
+    *str = NULL;    /* never leave the out-parameter indeterminate */
+
     fluid_rec_mutex_lock(settings->mutex);
 
     if(fluid_settings_get(settings, name, &node) == FLUID_OK)
@@ -1121,12 +1124,15 @@ fluid_settings_dupstr(fluid_settings_t *settings, const char *name, char **str)
                 {
                     FLUID_LOG(FLUID_PANIC, "Out of memory");
                 }
+                else
+                {
+                    retval = FLUID_OK;
+                }
             }
 
-            if(!setting->value || *str)
-            {
-                retval = FLUID_OK;    /* Don't set to FLUID_OK if out of memory */
-            }
+            /* A NULL value cannot be duplicated.  Leave *str == NULL and
+             * return FLUID_FAILED, so callers never compare/free an
+             * indeterminate pointer. */
         }
         else if(node->type == FLUID_INT_TYPE)       /* Handle boolean integers for backwards compatibility */
         {
@@ -1141,7 +1147,7 @@ fluid_settings_dupstr(fluid_settings_t *settings, const char *name, char **str)
                     FLUID_LOG(FLUID_PANIC, "Out of memory");
                 }
 
-                if(!setting->value || *str)
+                if(*str)
                 {
                     retval = FLUID_OK;    /* Don't set to FLUID_OK if out of memory */
                 }

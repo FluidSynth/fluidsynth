@@ -736,7 +736,7 @@ new_fluid_synth(fluid_settings_t *settings)
 {
     fluid_synth_t *synth;
     fluid_sfloader_t *loader;
-    char *important_channels;
+    char *important_channels = NULL;
     int i, prio_level = 0;
     int with_ladspa = 0;
     int with_limiter = 0;
@@ -795,7 +795,7 @@ new_fluid_synth(fluid_settings_t *settings)
 #endif
     else
     {
-        char* opt;
+        char* opt = NULL;
         if(fluid_settings_dupstr(settings, "synth.reverb.engine", &opt) == FLUID_OK)
         {
             FLUID_LOG(FLUID_WARN, "Unknown reverb engine '%s', using default", opt);
@@ -961,7 +961,7 @@ new_fluid_synth(fluid_settings_t *settings)
 
     /* Initialize portamento time mode */
     {
-        char *portamento_mode_str;
+        char *portamento_mode_str = NULL;
         if(fluid_settings_dupstr(settings, "synth.portamento-time", &portamento_mode_str) == FLUID_OK)
         {
             int res = fluid_parse_portamento_time_str(portamento_mode_str);
