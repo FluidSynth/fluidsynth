@@ -4427,13 +4427,24 @@ static fluid_thread_return_t fluid_client_run(void *data)
 {
     fluid_shell_t shell;
     fluid_client_t *client = (fluid_client_t *)data;
+    fluid_socket_t socket;
 
-    fluid_shell_init(&shell,
-                     client->settings,
-                     client->handler,
-                     fluid_socket_get_istream(client->socket),
-                     fluid_socket_get_ostream(client->socket));
-    fluid_shell_run(&shell);
+    /* Snapshot the socket under the server mutex: teardown in
+     * fluid_client_quit() may close it and overwrite client->socket
+     * concurrently. */
+    fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
+    {
+        fluid_shell_init(&shell,
+                         client->settings,
+                         client->handler,
+                         fluid_socket_get_istream(socket),
+                         fluid_socket_get_ostream(socket));
+        fluid_shell_run(&shell);
+    }
 
     /* Hand the client back to the server for disposal. The server joins this
      * thread and then frees the client, so the client must not be touched
@@ -4515,10 +4526,18 @@ error_recovery:
 
 void fluid_client_quit(fluid_client_t *client)
 {
-    if(client->socket != (fluid_socket_t) - 1)
+    fluid_socket_t socket;
+
+    /* Take the socket under the server mutex so that it cannot race with the
+     * client thread reading client->socket. */
+    fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    client->socket = (fluid_socket_t) - 1;
+    fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
     {
-        fluid_socket_close(client->socket);
-        client->socket = (fluid_socket_t) - 1;
+        fluid_socket_close(socket);
     }
 
     FLUID_LOG(FLUID_DBG, "fluid_client_quit: joining");
