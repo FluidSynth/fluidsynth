@@ -31,6 +31,10 @@
 #define MAX_COMMAND_LEN 1024	/* max command length accepted by fluid_command() */
 #define FLUID_WORKLINELENGTH 1024
 
+/* Hardcoded limits for the TCP command shell server, bounding the resources an
+ * unauthenticated peer can pin by opening connections (GHSA-2wc5-h2vp-54wh). */
+#define FLUID_SERVER_MAX_CLIENTS 32
+
 #define FLUID_ENTRY_COMMAND(data) fluid_cmd_handler_t* handler=(fluid_cmd_handler_t*)(data)
 
 /* the shell cmd handler struct */
@@ -4367,12 +4371,30 @@ static void fluid_server_reap_finished_clients(fluid_server_t *server)
     delete_fluid_list(list);
 }
 
+/* Number of clients currently connected. Only called from the accept thread. */
+static int fluid_server_count_clients(fluid_server_t *server)
+{
+    int count;
+
+    fluid_mutex_lock(server->mutex);
+    count = fluid_list_size(server->clients);
+    fluid_mutex_unlock(server->mutex);
+
+    return count;
+}
+
 static int
 fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_socket, char *addr)
 {
     fluid_client_t *client;
 
     fluid_server_reap_finished_clients(server);
+
+    if(fluid_server_count_clients(server) >= FLUID_SERVER_MAX_CLIENTS)
+    {
+        FLUID_LOG(FLUID_WARN, "Too many command server clients connected, rejecting connection");
+        return -1;
+    }
 
     client = new_fluid_client(server, server->settings, client_socket);
 
