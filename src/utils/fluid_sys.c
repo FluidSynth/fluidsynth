@@ -1611,6 +1611,21 @@ new_fluid_server_socket(int port, fluid_server_func_t func, void *data)
         addr = (const struct sockaddr *) &addr4;
         addr_size = sizeof(addr4);
     }
+#ifdef IPV6_V6ONLY
+    else
+    {
+        /* Some platforms (e.g. FreeBSD) default to v6only=1, in which
+         * case an IPv4 client cannot connect to the wildcard-bound IPv6
+         * socket. Clear the option to get a dual-stack socket accepting both
+         * IPv6 and IPv4 (via IPv4-mapped addresses) clients. */
+        int v6only = 0;
+
+        if(setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (const char *) &v6only, sizeof(v6only)) != 0)
+        {
+            FLUID_LOG(FLUID_DBG, "Got error %d while trying to disable IPV6_V6ONLY on server socket", fluid_socket_get_error());
+        }
+    }
+#endif
 
 #else
     sock = socket(AF_INET, SOCK_STREAM, 0);
