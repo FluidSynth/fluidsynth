@@ -1437,6 +1437,45 @@ static int fluid_socket_get_error(void)
 #endif
 }
 
+/* Returns TRUE for accept() failures that are transient or caused by resource
+ * exhaustion and must therefore not tear down the server listener. */
+static int fluid_socket_accept_error_is_transient(int error)
+{
+#ifdef _WIN32
+    return error == WSAEINTR
+           || error == WSAECONNABORTED
+           || error == WSAECONNRESET
+           || error == WSAEWOULDBLOCK
+           || error == WSAEMFILE
+           || error == WSAENOBUFS;
+#else
+    return error == EINTR || error == ECONNABORTED
+           || error == EAGAIN
+#ifdef EWOULDBLOCK
+           || error == EWOULDBLOCK
+#endif
+#ifdef ECONNRESET
+           || error == ECONNRESET
+#endif
+#ifdef EPROTO
+           || error == EPROTO
+#endif
+#ifdef EMFILE
+           || error == EMFILE
+#endif
+#ifdef ENFILE
+           || error == ENFILE
+#endif
+#ifdef ENOBUFS
+           || error == ENOBUFS
+#endif
+#ifdef ENOMEM
+           || error == ENOMEM
+#endif
+           ;
+#endif
+}
+
 fluid_istream_t fluid_socket_get_istream(fluid_socket_t sock)
 {
     return sock | FLUID_SOCKET_FLAG;
@@ -1595,29 +1634,11 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
                 return FLUID_THREAD_RETURN_VALUE;
             }
 
-            /* Transient and resource-exhaustion failures (EINTR,
-             * ECONNABORTED, EMFILE/ENFILE/ENOBUFS/ENOMEM, EAGAIN) must not
-             * tear down the listener: retry after a short backoff so that a
-             * peer cannot permanently disable the command server by driving
-             * the process to its descriptor/memory limits. */
-            if(accept_error == EINTR || accept_error == ECONNABORTED
-               || accept_error == EAGAIN
-#ifdef EWOULDBLOCK
-               || accept_error == EWOULDBLOCK
-#endif
-#ifdef EMFILE
-               || accept_error == EMFILE
-#endif
-#ifdef ENFILE
-               || accept_error == ENFILE
-#endif
-#ifdef ENOBUFS
-               || accept_error == ENOBUFS
-#endif
-#ifdef ENOMEM
-               || accept_error == ENOMEM
-#endif
-              )
+            /* Transient and resource-exhaustion failures must not tear down
+             * the listener: retry after a short backoff so that a peer cannot
+             * permanently disable the command server by driving the process
+             * to its descriptor/memory limits. */
+            if(fluid_socket_accept_error_is_transient(accept_error))
             {
                 /* Do not flood the log with 20 lines per second while
                  * resources are exhausted. */
