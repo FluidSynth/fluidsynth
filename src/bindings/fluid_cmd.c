@@ -4381,8 +4381,8 @@ fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_soc
         return -1;
     }
 
-    fluid_server_add_client(server, client);
-
+    /* The new client was already added to server->clients by
+     * new_fluid_client() before its thread was started. */
     return 0;
 }
 
@@ -4455,11 +4455,18 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
         goto error_recovery;
     }
 
+    /* Register the client before starting its thread. Otherwise a client that
+     * disconnects immediately can run to completion and hand itself to the
+     * server's finished list before it is visible in the clients list, leaving
+     * the same client in both lists (double join/delete at teardown). */
+    fluid_server_add_client(server, client);
+
     client->thread = new_fluid_thread("client", fluid_client_run, client,
                                       0, FALSE);
 
     if(client->thread == NULL)
     {
+        fluid_server_remove_client(server, client);
         goto error_recovery;
     }
 
