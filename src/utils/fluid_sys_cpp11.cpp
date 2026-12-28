@@ -127,6 +127,10 @@ new_fluid_thread(const char *name, fluid_thread_func_t func, void *data, int pri
 void delete_fluid_thread(fluid_thread_t *_thread)
 {
     std::thread *thread = static_cast<std::thread *>(_thread);
+    if (thread == nullptr)
+    {
+        return;
+    }
     if (thread->joinable())
     {
         if (thread->get_id() == std::this_thread::get_id())
@@ -145,6 +149,10 @@ void delete_fluid_thread(fluid_thread_t *_thread)
 
 int fluid_thread_join(fluid_thread_t *thread)
 {
+    if (thread == nullptr)
+    {
+        return FLUID_FAILED;
+    }
     static_cast<std::thread *>(thread)->join();
     return FLUID_OK;
 }

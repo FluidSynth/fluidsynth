@@ -4381,16 +4381,23 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
         return NULL;
     }
 
+    FLUID_MEMSET(client, 0, sizeof(fluid_client_t));
     client->server = server;
     client->socket = sock;
     client->settings = settings;
     client->handler = new_fluid_cmd_handler2(fluid_synth_get_settings(server->synth),
                                              server->synth, server->router,
                                              server->player);
+
+    if(client->handler == NULL)
+    {
+        goto error_recovery;
+    }
+
     client->thread = new_fluid_thread("client", fluid_client_run, client,
                                       0, FALSE);
 
-    if(client->handler == NULL || client->thread == NULL)
+    if(client->thread == NULL)
     {
         goto error_recovery;
     }
@@ -4398,7 +4405,7 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
     return client;
 
 error_recovery:
-    FLUID_LOG(FLUID_ERR, "Out of memory");
+    FLUID_LOG(FLUID_PANIC, "Out of memory");
     delete_fluid_client(client);
     return NULL;
 
