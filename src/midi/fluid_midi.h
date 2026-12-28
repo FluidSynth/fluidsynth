@@ -370,7 +370,8 @@ typedef struct
     int trackpos;
     int eot;
     int varlen;
-    int dtime;
+    int dtime;         /* Pending delta-time since the last emitted event */
+    int track_ticks;   /* Cumulative ticks of the current track, for overflow checking */
 } fluid_midi_file;
 
 
