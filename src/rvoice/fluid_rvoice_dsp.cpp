@@ -421,8 +421,11 @@ fluid_rvoice_dsp_interpolate_4th_order_local(fluid_rvoice_t *rvoice, fluid_real_
         fluid_phase_incr(dsp_phase_incr, 1);
     }
 
+    /* last valid phase index: last point of the loop or sample */
+    const unsigned int last = LOOPING ? voice->loopend - 1 : voice->end;
+
     /* last index before 4th interpolation point must be specially handled */
-    end_index = (LOOPING ? voice->loopend - 1 : voice->end) - 2;
+    end_index = last - 2;
 
     /* set start_index and start point if voice has already looped AND loop points are actually valid (LOOPING==true) */
     if(LOOPING && voice->has_looped)
@@ -467,7 +470,7 @@ fluid_rvoice_dsp_interpolate_4th_order_local(fluid_rvoice_t *rvoice, fluid_real_
 
         for(; safe_count--; dsp_i++)
         {
-            fluid_real_t next_next_sample = LOOPING && dsp_phase_index + 2 >= voice->loopend
+            fluid_real_t next_next_sample = dsp_phase_index + 2 > last
                                          ? end_point1
                                          : fluid_rvoice_get_float_sample<IS_24BIT>(dsp_data, dsp_data24, dsp_phase_index + 2);
             fluid_real_t sample = interp_cubic(
