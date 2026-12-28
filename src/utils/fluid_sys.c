@@ -1318,8 +1318,10 @@ fluid_ostream_printf(fluid_ostream_t out, const char *format, ...)
 #ifndef _WIN32
 #ifdef MSG_NOSIGNAL
     {
-        /* Never raise SIGPIPE for a closed peer; report the error instead. */
-        ssize_t sent = send(out, buf, len, MSG_NOSIGNAL);
+        /* Never raise SIGPIPE for a closed peer; report the error instead.
+         * Use the actual buffer length: len is the would-be length reported
+         * by vsnprintf, which exceeds the buffer size after truncation. */
+        ssize_t sent = send(out, buf, FLUID_STRLEN(buf), MSG_NOSIGNAL);
 
         if(sent >= 0)
         {
