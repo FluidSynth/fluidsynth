@@ -135,10 +135,14 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     name: Homebrew (${{ matrix.image }})
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       matrix:
-        image: [macos-15, macos-26, macos-15-intel, macos-26-intel]
+        # Homebrew no longer provides Intel bottles; installing packages there
+        # compiles large dependency chains (cmake, python, openssl, ...) from
+        # source and routinely exceeds the job timeout. Intel coverage is
+        # provided by the MacPorts universal jobs above.
+        image: [macos-15, macos-26]
     steps:
       - uses: actions/checkout@v7
       - name: Checkout build dependencies
@@ -179,11 +183,6 @@ jobs:
         run: |
           bash .github/scripts/macos-build-and-test.sh --check-xcode "$RUNNER_TEMP/macos/native" \
             -DCMAKE_BUILD_TYPE=Release -Denable-framework=ON -DBUILD_SHARED_LIBS=ON
-      - name: Build and test the framework with a macOS 10.14 deployment target
-        if: matrix.image == 'macos-15-intel'
-        run: |
-          bash .github/scripts/macos-build-and-test.sh "$RUNNER_TEMP/macos/framework-10.14" \
-            -DCMAKE_BUILD_TYPE=Release -Denable-framework=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=10.14
       - name: Build and test the framework with a macOS 11.0 deployment target
         if: matrix.image == 'macos-15'
         run: |
