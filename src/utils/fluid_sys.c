@@ -1412,10 +1412,15 @@ static int fluid_socket_init(void)
     }
 
 #else
-    /* A command-shell client may close its socket before the reply is
-     * written. Without this, the default SIGPIPE disposition would terminate
-     * the whole process on the next write to that socket. */
+#if !defined(MSG_NOSIGNAL) && !defined(SO_NOSIGPIPE)
+    /* Fallback for platforms that cannot suppress SIGPIPE per socket:
+     * a command-shell client may close its socket before the reply is
+     * written, and the default SIGPIPE disposition would terminate the whole
+     * process. Platforms with MSG_NOSIGNAL or SO_NOSIGPIPE handle this
+     * per socket without affecting the hosting process. */
+#warning "Neither MSG_NOSIGNAL nor SO_NOSIGPIPE is supported, hence this build of fluidsynth will manipulate signal handlers. This is NOT recommended for use in production!"
     signal(SIGPIPE, SIG_IGN);
+#endif
 #endif
 
     return FLUID_OK;
@@ -1664,6 +1669,21 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
         {
             accept_retry_count = 0;
             FLUID_LOG(FLUID_DBG, "Server thread got a client socket.");
+#ifdef SO_NOSIGPIPE
+            {
+                int nosigpipe = 1;
+
+                /* Suppress SIGPIPE on this client socket without changing
+                 * the process-wide signal disposition (used on platforms
+                 * that lack MSG_NOSIGNAL). */
+                if(setsockopt(client_socket, SOL_SOCKET, SO_NOSIGPIPE,
+                              (const char *) &nosigpipe, sizeof(nosigpipe)) != 0)
+                {
+                    FLUID_LOG(FLUID_DBG, "Got error %d while setting SO_NOSIGPIPE on client socket",
+                              fluid_socket_get_error());
+                }
+            }
+#endif
 #ifdef HAVE_INETNTOP
 
 #ifdef IPV6_SUPPORT
