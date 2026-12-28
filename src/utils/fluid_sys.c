@@ -1519,15 +1519,44 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
 
         if(client_socket == INVALID_SOCKET)
         {
-            if(server_socket->cont)
+            int accept_error = fluid_socket_get_error();
+
+            if(!server_socket->cont)
             {
-                FLUID_LOG(FLUID_ERR, "Got error %d while trying to accept connection", fluid_socket_get_error());
-            }
-            else
-            {
-                FLUID_LOG(FLUID_DBG, "Got error %d while trying to accept connection, abort was requested", fluid_socket_get_error());
+                FLUID_LOG(FLUID_DBG, "Got error %d while trying to accept connection, abort was requested", accept_error);
+                return FLUID_THREAD_RETURN_VALUE;
             }
 
+            /* Transient and resource-exhaustion failures (EINTR,
+             * ECONNABORTED, EMFILE/ENFILE/ENOBUFS/ENOMEM, EAGAIN) must not
+             * tear down the listener: retry after a short backoff so that a
+             * peer cannot permanently disable the command server by driving
+             * the process to its descriptor/memory limits. */
+            if(accept_error == EINTR || accept_error == ECONNABORTED
+               || accept_error == EAGAIN
+#ifdef EWOULDBLOCK
+               || accept_error == EWOULDBLOCK
+#endif
+#ifdef EMFILE
+               || accept_error == EMFILE
+#endif
+#ifdef ENFILE
+               || accept_error == ENFILE
+#endif
+#ifdef ENOBUFS
+               || accept_error == ENOBUFS
+#endif
+#ifdef ENOMEM
+               || accept_error == ENOMEM
+#endif
+              )
+            {
+                FLUID_LOG(FLUID_WARN, "Got error %d while trying to accept connection, retrying", accept_error);
+                fluid_msleep(50);
+                continue;
+            }
+
+            FLUID_LOG(FLUID_ERR, "Got fatal error %d while trying to accept connection", accept_error);
             server_socket->cont = 0;
             return FLUID_THREAD_RETURN_VALUE;
         }
