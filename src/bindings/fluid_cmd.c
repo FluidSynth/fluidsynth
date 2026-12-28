@@ -4446,10 +4446,13 @@ static fluid_thread_return_t fluid_client_run(void *data)
         fluid_shell_run(&shell);
     }
 
-    /* Hand the client back to the server for disposal. The server joins this
-     * thread and then frees the client, so the client must not be touched
-     * after this point. */
+    /* Hand the client back to the server for disposal and take ownership of
+     * the socket so it is closed now rather than lingering until the next
+     * connection reaps this client. The server joins this thread and then
+     * frees the client, so the client must not be touched after this point. */
     fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    client->socket = (fluid_socket_t) - 1;
     client->server->clients = fluid_list_remove(client->server->clients, client);
 
     if(!client->server->closing)
@@ -4458,6 +4461,11 @@ static fluid_thread_return_t fluid_client_run(void *data)
     }
 
     fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
+    {
+        fluid_socket_close(socket);
+    }
 
     return FLUID_THREAD_RETURN_VALUE;
 }
@@ -4528,8 +4536,8 @@ void fluid_client_quit(fluid_client_t *client)
 {
     fluid_socket_t socket;
 
-    /* Take the socket under the server mutex so that it cannot race with the
-     * client thread reading client->socket. */
+    /* Fetch the socket under the server mutex: the client thread may exit and
+     * close its socket concurrently. */
     fluid_mutex_lock(client->server->mutex);
     socket = client->socket;
     client->socket = (fluid_socket_t) - 1;
