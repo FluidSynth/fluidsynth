@@ -796,24 +796,15 @@ int fluid_mod_has_dest(const fluid_mod_t *mod, int gen)
 
 /* debug function: Prints the contents of a modulator */
 #ifdef DEBUG
-void fluid_dump_modulator(fluid_mod_t *mod)
+void fluid_print_mod_src(int src, int flags)
 {
-    int src1 = mod->src1;
-    int dest = mod->dest;
-    int src2 = mod->src2;
-    int flags1 = mod->flags1;
-    int flags2 = mod->flags2;
-    fluid_real_t amount = (fluid_real_t)mod->amount;
-
-    printf("Src: ");
-
-    if(flags1 & FLUID_MOD_CC)
+    if(flags & FLUID_MOD_CC)
     {
-        printf("MIDI CC=%i", src1);
+        printf("MIDI CC=%i", src);
     }
     else
     {
-        switch(src1)
+        switch(src)
         {
         case FLUID_MOD_NONE:
             printf("None");
@@ -844,27 +835,57 @@ void fluid_dump_modulator(fluid_mod_t *mod)
             break;
 
         default:
-            printf("(unknown: %i)", src1);
-        }; /* switch src1 */
+            printf("(unknown: %i)", src);
+        }; /* switch src */
     }; /* if not CC */
 
-    if(flags1 & FLUID_MOD_NEGATIVE)
+
+    if(flags & FLUID_MOD_NEGATIVE)
     {
-        printf("- ");
+        printf(" -");
     }
     else
     {
-        printf("+ ");
+        printf(" +");
     };
 
-    if(flags1 & FLUID_MOD_BIPOLAR)
+    flags &= ~FLUID_MOD_NEGATIVE;
+
+    if(flags & FLUID_MOD_BIPOLAR)
     {
         printf("bip ");
+    }
+    else if(flags & FLUID_MOD_SWITCH)
+    {
+        printf("switch ");
+    }
+    else if((flags & ~FLUID_MOD_CC) != 0)
+    {
+        printf("UNKNOWN %d ", flags);
     }
     else
     {
         printf("unip ");
-    };
+    }
+}
+
+void fluid_dump_modulator(fluid_mod_t *mod)
+{
+    int src1 = mod->src1;
+    int dest = mod->dest;
+    int src2 = mod->src2;
+    int flags1 = mod->flags1;
+    int flags2 = mod->flags2;
+    fluid_real_t amount = (fluid_real_t)mod->amount;
+
+    printf("Src1: ");
+    fluid_print_mod_src(src1, flags1);
+
+    if(src2 != FLUID_MOD_NONE)
+    {
+        printf(", Src2: ");
+        fluid_print_mod_src(src2, flags2);
+    }
 
     printf("-> ");
 
@@ -922,7 +943,7 @@ void fluid_dump_modulator(fluid_mod_t *mod)
         printf("dest %i", dest);
     }; /* switch dest */
 
-    printf(", amount %f flags %i src2 %i flags2 %i\n", amount, flags1, src2, flags2);
+    printf(", amount %f\n", amount);
 };
 #endif
 
