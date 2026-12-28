@@ -4502,8 +4502,11 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
 
 error_recovery:
     FLUID_LOG(FLUID_PANIC, "Out of memory");
-    /* Ownership of the socket has not been transferred to a running client:
-     * the caller closes it, so delete_fluid_client() must not close it again. */
+    /* Ownership of the socket has not been transferred to the client: when
+     * new_fluid_client() fails, the server closes the socket after the
+     * connection handler returns an error. delete_fluid_client() MUST NOT
+     * close the socket again (double-closing a reused descriptor is unsafe).
+     */
     client->socket = (fluid_socket_t) - 1;
     delete_fluid_client(client);
     return NULL;
