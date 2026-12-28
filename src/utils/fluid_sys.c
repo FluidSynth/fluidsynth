@@ -1471,6 +1471,7 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
 
     socklen_t addrlen = sizeof(addr);
     int r;
+    int accept_retry_count = 0;
     FLUID_MEMSET((char *)&addr, 0, sizeof(addr));
 
     FLUID_LOG(FLUID_DBG, "Server ready and listening for connections");
@@ -1492,9 +1493,18 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
             FLUID_LOG(FLUID_DBG, "Server Thread polling for events...");
             if(poll(fds, 2, -1) < 0)
             {
+                int poll_error = fluid_socket_get_error();
+
+                /* poll() is interrupted by any signal; do not tear down the
+                 * listener in that case. */
+                if(poll_error == EINTR)
+                {
+                    continue;
+                }
+
                 if(server_socket->cont)
                 {
-                    FLUID_LOG(FLUID_ERR, "Got error %d while polling server socket", fluid_socket_get_error());
+                    FLUID_LOG(FLUID_ERR, "Got error %d while polling server socket", poll_error);
                 }
 
                 server_socket->cont = 0;
@@ -1553,7 +1563,18 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
 #endif
               )
             {
-                FLUID_LOG(FLUID_WARN, "Got error %d while trying to accept connection, retrying", accept_error);
+                /* Do not flood the log with 20 lines per second while
+                 * resources are exhausted. */
+                if(accept_retry_count == 0)
+                {
+                    FLUID_LOG(FLUID_WARN, "Got error %d while trying to accept connection, retrying", accept_error);
+                }
+                else if(accept_retry_count % 200 == 0)
+                {
+                    FLUID_LOG(FLUID_WARN, "Still unable to accept connections (error %d), retrying", accept_error);
+                }
+
+                accept_retry_count++;
                 fluid_msleep(50);
                 continue;
             }
@@ -1564,6 +1585,7 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
         }
         else
         {
+            accept_retry_count = 0;
             FLUID_LOG(FLUID_DBG, "Server thread got a client socket.");
 #ifdef HAVE_INETNTOP
 
