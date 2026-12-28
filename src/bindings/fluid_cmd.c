@@ -34,6 +34,7 @@
 /* Hardcoded limits for the TCP command shell server, bounding the resources an
  * unauthenticated peer can pin by opening connections (GHSA-2wc5-h2vp-54wh). */
 #define FLUID_SERVER_MAX_CLIENTS 32
+#define FLUID_SERVER_CLIENT_IDLE_TIMEOUT_MS (10*60*1000)
 
 #define FLUID_ENTRY_COMMAND(data) fluid_cmd_handler_t* handler=(fluid_cmd_handler_t*)(data)
 
@@ -4468,6 +4469,11 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
     client->server = server;
     client->socket = sock;
     client->settings = settings;
+
+    /* Disconnect clients that stop sending data, so an idle connection cannot
+     * pin a thread and a descriptor forever. */
+    fluid_socket_set_recv_timeout(sock, FLUID_SERVER_CLIENT_IDLE_TIMEOUT_MS);
+
     client->handler = new_fluid_cmd_handler2(fluid_synth_get_settings(server->synth),
                                              server->synth, server->router,
                                              server->player);

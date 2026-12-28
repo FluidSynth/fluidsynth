@@ -1226,10 +1226,27 @@ fluid_istream_gets(fluid_istream_t in, char *buf, int len)
     while(--len > 0)
     {
 #ifndef _WIN32
-        n = read(in, &c, 1);
+        do
+        {
+            n = read(in, &c, 1);
+        }
+        while(n == -1 && errno == EINTR);
 
         if(n == -1)
         {
+            /* A receive timeout (idle socket) is reported as EAGAIN. Treat it
+             * like end-of-stream so status messages are not misreported as a
+             * fatal read error. */
+            if(errno == EAGAIN
+#ifdef EWOULDBLOCK
+               || errno == EWOULDBLOCK
+#endif
+              )
+            {
+                *buf = 0;
+                return 0;
+            }
+
             return -1;
         }
 
@@ -1252,11 +1269,23 @@ fluid_istream_gets(fluid_istream_t in, char *buf, int len)
         {
 #ifdef NETWORK_SUPPORT
             n = recv(in & ~FLUID_SOCKET_FLAG, &c, 1, 0);
+
             if(n == SOCKET_ERROR)
-#endif
             {
+                int sock_error = WSAGetLastError();
+
+                /* Receive timeout on an idle client socket. */
+                if(sock_error == WSAETIMEDOUT || sock_error == WSAEWOULDBLOCK)
+                {
+                    *buf = 0;
+                    return 0;
+                }
+
                 return -1;
             }
+#else
+            return -1;
+#endif
         }
 
 #endif
@@ -1449,6 +1478,33 @@ void fluid_socket_close(fluid_socket_t sock)
         }
 #endif
     }
+}
+
+/**
+ * Set a receive timeout on a socket. Reads time out with EAGAIN
+ * (POSIX) / WSAETIMEDOUT (Windows) after the given number of milliseconds
+ * without incoming data.
+ * @param sock The socket
+ * @param timeout_msec Timeout in milliseconds
+ * @return #FLUID_OK on success, #FLUID_FAILED otherwise
+ */
+int fluid_socket_set_recv_timeout(fluid_socket_t sock, unsigned int timeout_msec)
+{
+#ifdef _WIN32
+    DWORD timeout = (DWORD) timeout_msec;
+#else
+    struct timeval timeout;
+    timeout.tv_sec = timeout_msec / 1000;
+    timeout.tv_usec = (timeout_msec % 1000) * 1000;
+#endif
+
+    if(setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *) &timeout, sizeof(timeout)) != 0)
+    {
+        FLUID_LOG(FLUID_WARN, "Got error %d while trying to set receive timeout on socket", fluid_socket_get_error());
+        return FLUID_FAILED;
+    }
+
+    return FLUID_OK;
 }
 
 static fluid_thread_return_t fluid_server_socket_run(void *data)

@@ -329,6 +329,7 @@ void delete_fluid_server_socket(fluid_server_socket_t *sock);
 int fluid_server_socket_join(fluid_server_socket_t *sock);
 int fluid_server_socket_get_port(fluid_server_socket_t *sock);
 void fluid_socket_close(fluid_socket_t sock);
+int fluid_socket_set_recv_timeout(fluid_socket_t sock, unsigned int timeout_msec);
 fluid_istream_t fluid_socket_get_istream(fluid_socket_t sock);
 fluid_ostream_t fluid_socket_get_ostream(fluid_socket_t sock);
 
