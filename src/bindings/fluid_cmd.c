@@ -4284,6 +4284,9 @@ struct _fluid_server_t
     int closing;
     /* Clients whose thread has exited but which have not been reaped yet. */
     fluid_list_t *finished;
+    /* Consecutive connections rejected because the client limit was reached.
+     * Only accessed from the accept thread. */
+    int rejected_clients;
 };
 
 struct _fluid_client_t
@@ -4393,7 +4396,17 @@ fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_soc
 
     if(fluid_server_count_clients(server) >= FLUID_SERVER_MAX_CLIENTS)
     {
-        FLUID_LOG(FLUID_WARN, "Too many command server clients connected, rejecting connection");
+        /* Do not flood the log with one warning per rejected connection. */
+        if(server->rejected_clients == 0)
+        {
+            FLUID_LOG(FLUID_WARN, "Too many command server clients connected, rejecting connection");
+        }
+        else if(server->rejected_clients % 200 == 0)
+        {
+            FLUID_LOG(FLUID_WARN, "Still rejecting command server connections, too many clients connected");
+        }
+
+        server->rejected_clients++;
         return -1;
     }
 
@@ -4403,6 +4416,8 @@ fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_soc
     {
         return -1;
     }
+
+    server->rejected_clients = 0;
 
     /* The new client was already added to server->clients by
      * new_fluid_client() before its thread was started. */
@@ -4616,6 +4631,7 @@ new_fluid_server2(fluid_settings_t *settings,
     server->clients = NULL;
     server->finished = NULL;
     server->closing = 0;
+    server->rejected_clients = 0;
     server->synth = synth;
     server->router = router;
     server->player = player;
