@@ -233,7 +233,7 @@ new_fluid_portaudio_driver(fluid_settings_t *settings, fluid_synth_t *synth)
     outputParams.suggestedLatency = (PaTime)period_size / sample_rate;
 
     /* Locate the device if specified */
-    if(FLUID_STRCMP(device, PORTAUDIO_DEFAULT_DEVICE) != 0)
+    if(device && FLUID_STRCMP(device, PORTAUDIO_DEFAULT_DEVICE) != 0)
     {
         /* The intended device is not the default device name, so we search
         a device among available devices */
