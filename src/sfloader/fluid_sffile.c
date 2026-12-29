@@ -1117,7 +1117,7 @@ static int load_phdr(SFData *sf, unsigned int size)
             return FALSE;
         }
 
-        sf->preset = fluid_list_append(sf->preset, preset);
+        sf->preset = fluid_list_prepend(sf->preset, preset);
         preset->zone = NULL; /* In case of failure, fluid_sffile_close can cleanup */
         READSTR(sf, &preset->name); /* possible read failure ^ */
         READW(sf, preset->prenum);
@@ -1168,6 +1168,10 @@ static int load_phdr(SFData *sf, unsigned int size)
     {
         prev_preset->zone = fluid_list_prepend(prev_preset->zone, NULL);
     }
+
+    /* Presets were prepended above to avoid quadratic list appends;
+     * restore file order for the following loaders. */
+    sf->preset = fluid_list_reverse(sf->preset);
 
     return TRUE;
 }
@@ -1667,7 +1671,7 @@ static int load_ihdr(SFData *sf, unsigned int size)
             return FALSE;
         }
 
-        sf->inst = fluid_list_append(sf->inst, inst);
+        sf->inst = fluid_list_prepend(sf->inst, inst);
         inst->zone = NULL; /* For proper cleanup if fail (fluid_sffile_close) */
         inst->idx = i;
         READSTR(sf, &inst->name); /* Possible read failure ^ */
@@ -1713,6 +1717,10 @@ static int load_ihdr(SFData *sf, unsigned int size)
     {
         prev_inst->zone = fluid_list_prepend(prev_inst->zone, NULL);
     }
+
+    /* Instruments were prepended above to avoid quadratic list appends;
+     * restore file order for the following loaders. */
+    sf->inst = fluid_list_reverse(sf->inst);
 
     return TRUE;
 }

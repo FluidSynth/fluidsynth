@@ -50,6 +50,7 @@ void delete1_fluid_list(fluid_list_t *list);
 fluid_list_t *fluid_list_sort(fluid_list_t *list, fluid_compare_func_t compare_func);
 fluid_list_t *fluid_list_append(fluid_list_t *list, void *data);
 fluid_list_t *fluid_list_prepend(fluid_list_t *list, void *data);
+fluid_list_t *fluid_list_reverse(fluid_list_t *list);
 fluid_list_t *fluid_list_remove(fluid_list_t *list, void *data);
 fluid_list_t *fluid_list_remove_link(fluid_list_t *list, fluid_list_t *llink);
 fluid_list_t *fluid_list_nth(fluid_list_t *list, int n);
