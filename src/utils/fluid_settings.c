@@ -1101,12 +1101,12 @@ fluid_settings_dupstr(fluid_settings_t *settings, const char *name, char **str)
     fluid_setting_node_t *node;
     int retval = FLUID_FAILED;
 
+    *str = NULL;    /* never leave the out-parameter indeterminate */
+
     fluid_return_val_if_fail(settings != NULL, retval);
     fluid_return_val_if_fail(name != NULL, retval);
     fluid_return_val_if_fail(name[0] != '\0', retval);
     fluid_return_val_if_fail(str != NULL, retval);
-
-    *str = NULL;    /* never leave the out-parameter indeterminate */
 
     fluid_rec_mutex_lock(settings->mutex);
 
