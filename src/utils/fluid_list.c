@@ -95,6 +95,23 @@ fluid_list_prepend(fluid_list_t *list, void *data)
 }
 
 fluid_list_t *
+fluid_list_reverse(fluid_list_t *list)
+{
+    fluid_list_t *prev = NULL;
+    fluid_list_t *next;
+
+    while(list)
+    {
+        next = list->next;
+        list->next = prev;
+        prev = list;
+        list = next;
+    }
+
+    return prev;
+}
+
+fluid_list_t *
 fluid_list_nth(fluid_list_t *list, int n)
 {
     while((n-- > 0) && list)

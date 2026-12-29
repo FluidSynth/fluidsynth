@@ -577,6 +577,10 @@ int fluid_defsfont_load(fluid_defsfont_t *defsfont, const fluid_file_callbacks_t
         p = fluid_list_next(p);
     }
 
+    /* Presets were prepended in fluid_defsfont_add_preset() to avoid
+     * quadratic list appends; restore the (sorted) file order. */
+    defsfont->preset = fluid_list_reverse(defsfont->preset);
+
     fluid_sffile_close(sfdata);
 
     return FLUID_OK;
@@ -624,7 +628,7 @@ int fluid_defsfont_add_preset(fluid_defsfont_t *defsfont, fluid_defpreset_t *def
 
     fluid_preset_set_data(preset, defpreset);
 
-    defsfont->preset = fluid_list_append(defsfont->preset, preset);
+    defsfont->preset = fluid_list_prepend(defsfont->preset, preset);
 
     return FLUID_OK;
 }
@@ -1918,7 +1922,7 @@ fluid_inst_import_sfont(int inst_idx, fluid_defsfont_t *defsfont, SFData *sfdata
         count++;
     }
 
-    defsfont->inst = fluid_list_append(defsfont->inst, inst);
+    defsfont->inst = fluid_list_prepend(defsfont->inst, inst);
     return inst;
 
 error:
