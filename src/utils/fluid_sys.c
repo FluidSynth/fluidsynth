@@ -1316,6 +1316,23 @@ fluid_ostream_printf(fluid_ostream_t out, const char *format, ...)
     buf[4095] = 0;
 
 #ifndef _WIN32
+#ifdef MSG_NOSIGNAL
+    {
+        /* Never raise SIGPIPE for a closed peer; report the error instead. */
+        ssize_t sent = send(out, buf, len, MSG_NOSIGNAL);
+
+        if(sent >= 0)
+        {
+            return (int)sent;
+        }
+
+        /* Not a socket: fall through to write() for pipes/files. */
+        if(errno != ENOTSOCK && errno != EINVAL)
+        {
+            return -1;
+        }
+    }
+#endif
     return write(out, buf, FLUID_STRLEN(buf));
 #else
     {
@@ -1363,6 +1380,11 @@ static int fluid_socket_init(void)
         return FLUID_FAILED;
     }
 
+#else
+    /* A command-shell client may close its socket before the reply is
+     * written. Without this, the default SIGPIPE disposition would terminate
+     * the whole process on the next write to that socket. */
+    signal(SIGPIPE, SIG_IGN);
 #endif
 
     return FLUID_OK;
@@ -1589,6 +1611,21 @@ new_fluid_server_socket(int port, fluid_server_func_t func, void *data)
         addr = (const struct sockaddr *) &addr4;
         addr_size = sizeof(addr4);
     }
+#ifdef IPV6_V6ONLY
+    else
+    {
+        /* Some platforms (e.g. FreeBSD) default to v6only=1, in which
+         * case an IPv4 client cannot connect to the wildcard-bound IPv6
+         * socket. Clear the option to get a dual-stack socket accepting both
+         * IPv6 and IPv4 (via IPv4-mapped addresses) clients. */
+        int v6only = 0;
+
+        if(setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (const char *) &v6only, sizeof(v6only)) != 0)
+        {
+            FLUID_LOG(FLUID_DBG, "Got error %d while trying to disable IPV6_V6ONLY on server socket", fluid_socket_get_error());
+        }
+    }
+#endif
 
 #else
     sock = socket(AF_INET, SOCK_STREAM, 0);
