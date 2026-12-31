@@ -500,6 +500,7 @@ fluid_midi_file_read_track(fluid_midi_file *mf, fluid_player_t *player, int num)
 
     id[4] = '\0';
     mf->dtime = 0;
+    mf->track_ticks = 0;
 
     while(!found_track)
     {
@@ -598,14 +599,8 @@ fluid_midi_file_read_varlen(fluid_midi_file *mf)
     int c;
     mf->varlen = 0;
 
-    for(i = 0;; i++)
+    for(i = 0; i < 4; i++)
     {
-        if(i == 4)
-        {
-            FLUID_LOG(FLUID_ERR, "Invalid variable length number");
-            return FLUID_FAILED;
-        }
-
         c = fluid_midi_file_getc(mf);
 
         if(c < 0)
@@ -614,19 +609,26 @@ fluid_midi_file_read_varlen(fluid_midi_file *mf)
             return FLUID_FAILED;
         }
 
-        if(c & 0x80)
+        if(i == 3 && (c & 0x80))
         {
-            mf->varlen |= (int)(c & 0x7F);
-            mf->varlen <<= 7;
+            /* A variable-length quantity has at most four bytes and the
+             * fourth byte must terminate it. Checking this before shifting
+             * also avoids overflowing the signed int below. */
+            FLUID_LOG(FLUID_ERR, "Invalid variable length number");
+            return FLUID_FAILED;
         }
-        else
+
+        mf->varlen = (mf->varlen << 7) | (c & 0x7F);
+
+        if((c & 0x80) == 0)
         {
-            mf->varlen += c;
-            break;
+            return FLUID_OK;
         }
     }
 
-    return FLUID_OK;
+    /* Unreachable: the fourth byte either terminates or was rejected above. */
+    FLUID_LOG(FLUID_ERR, "Invalid variable length number");
+    return FLUID_FAILED;
 }
 
 /*
@@ -655,6 +657,16 @@ fluid_midi_file_read_event(fluid_midi_file *mf, fluid_track_t *track)
         return FLUID_FAILED;
     }
 
+    /* Reject tracks whose cumulative duration does not fit the signed tick
+     * counters used by the player. This also prevents the signed overflow in
+     * the mf->dtime accumulation below (GHSA-gj7c-p352-c84p). */
+    if(mf->varlen > INT_MAX - mf->track_ticks)
+    {
+        FLUID_LOG(FLUID_ERR, "Track duration exceeds supported maximum");
+        return FLUID_FAILED;
+    }
+
+    mf->track_ticks += mf->varlen;
     mf->dtime += mf->varlen;
 
     /* read the status byte */
