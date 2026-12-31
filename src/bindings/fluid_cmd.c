@@ -31,6 +31,11 @@
 #define MAX_COMMAND_LEN 1024	/* max command length accepted by fluid_command() */
 #define FLUID_WORKLINELENGTH 1024
 
+/* Hardcoded limits for the TCP command shell server, bounding the resources an
+ * unauthenticated peer can pin by opening connections (GHSA-2wc5-h2vp-54wh). */
+#define FLUID_SERVER_MAX_CLIENTS 32
+#define FLUID_SERVER_CLIENT_IDLE_TIMEOUT_MS (10*60*1000)
+
 #define FLUID_ENTRY_COMMAND(data) fluid_cmd_handler_t* handler=(fluid_cmd_handler_t*)(data)
 
 /* the shell cmd handler struct */
@@ -4278,6 +4283,9 @@ struct _fluid_server_t
     int closing;
     /* Clients whose thread has exited but which have not been reaped yet. */
     fluid_list_t *finished;
+    /* Consecutive connections rejected because the client limit was reached.
+     * Only accessed from the accept thread. */
+    int rejected_clients;
 };
 
 struct _fluid_client_t
@@ -4366,12 +4374,40 @@ static void fluid_server_reap_finished_clients(fluid_server_t *server)
     delete_fluid_list(list);
 }
 
+/* Number of clients currently connected. Only called from the accept thread. */
+static int fluid_server_count_clients(fluid_server_t *server)
+{
+    int count;
+
+    fluid_mutex_lock(server->mutex);
+    count = fluid_list_size(server->clients);
+    fluid_mutex_unlock(server->mutex);
+
+    return count;
+}
+
 static int
 fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_socket, char *addr)
 {
     fluid_client_t *client;
 
     fluid_server_reap_finished_clients(server);
+
+    if(fluid_server_count_clients(server) >= FLUID_SERVER_MAX_CLIENTS)
+    {
+        /* Do not flood the log with one warning per rejected connection. */
+        if(server->rejected_clients == 0)
+        {
+            FLUID_LOG(FLUID_WARN, "Too many command server clients connected, rejecting connection");
+        }
+        else if(server->rejected_clients % 200 == 0)
+        {
+            FLUID_LOG(FLUID_WARN, "Still rejecting command server connections, too many clients connected");
+        }
+
+        server->rejected_clients++;
+        return -1;
+    }
 
     client = new_fluid_client(server, server->settings, client_socket);
 
@@ -4380,8 +4416,10 @@ fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_soc
         return -1;
     }
 
-    fluid_server_add_client(server, client);
+    server->rejected_clients = 0;
 
+    /* The new client was already added to server->clients by
+     * new_fluid_client() before its thread was started. */
     return 0;
 }
 
@@ -4403,18 +4441,32 @@ static fluid_thread_return_t fluid_client_run(void *data)
 {
     fluid_shell_t shell;
     fluid_client_t *client = (fluid_client_t *)data;
+    fluid_socket_t socket;
 
-    fluid_shell_init(&shell,
-                     client->settings,
-                     client->handler,
-                     fluid_socket_get_istream(client->socket),
-                     fluid_socket_get_ostream(client->socket));
-    fluid_shell_run(&shell);
-
-    /* Hand the client back to the server for disposal. The server joins this
-     * thread and then frees the client, so the client must not be touched
-     * after this point. */
+    /* Snapshot the socket under the server mutex: teardown in
+     * fluid_client_quit() may close it and overwrite client->socket
+     * concurrently. */
     fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
+    {
+        fluid_shell_init(&shell,
+                         client->settings,
+                         client->handler,
+                         fluid_socket_get_istream(socket),
+                         fluid_socket_get_ostream(socket));
+        fluid_shell_run(&shell);
+    }
+
+    /* Hand the client back to the server for disposal and take ownership of
+     * the socket so it is closed now rather than lingering until the next
+     * connection reaps this client. The server joins this thread and then
+     * frees the client, so the client must not be touched after this point. */
+    fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    client->socket = (fluid_socket_t) - 1;
     client->server->clients = fluid_list_remove(client->server->clients, client);
 
     if(!client->server->closing)
@@ -4423,6 +4475,11 @@ static fluid_thread_return_t fluid_client_run(void *data)
     }
 
     fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
+    {
+        fluid_socket_close(socket);
+    }
 
     return FLUID_THREAD_RETURN_VALUE;
 }
@@ -4445,6 +4502,11 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
     client->server = server;
     client->socket = sock;
     client->settings = settings;
+
+    /* Disconnect clients that stop sending data, so an idle connection cannot
+     * pin a thread and a descriptor forever. */
+    fluid_socket_set_recv_timeout(sock, FLUID_SERVER_CLIENT_IDLE_TIMEOUT_MS);
+
     client->handler = new_fluid_cmd_handler2(fluid_synth_get_settings(server->synth),
                                              server->synth, server->router,
                                              server->player);
@@ -4454,11 +4516,18 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
         goto error_recovery;
     }
 
+    /* Register the client before starting its thread. Otherwise a client that
+     * disconnects immediately can run to completion and hand itself to the
+     * server's finished list before it is visible in the clients list, leaving
+     * the same client in both lists (double join/delete at teardown). */
+    fluid_server_add_client(server, client);
+
     client->thread = new_fluid_thread("client", fluid_client_run, client,
                                       0, FALSE);
 
     if(client->thread == NULL)
     {
+        fluid_server_remove_client(server, client);
         goto error_recovery;
     }
 
@@ -4466,6 +4535,12 @@ new_fluid_client(fluid_server_t *server, fluid_settings_t *settings, fluid_socke
 
 error_recovery:
     FLUID_LOG(FLUID_PANIC, "Out of memory");
+    /* Ownership of the socket has not been transferred to the client: when
+     * new_fluid_client() fails, the server closes the socket after the
+     * connection handler returns an error. delete_fluid_client() MUST NOT
+     * close the socket again (double-closing a reused descriptor is unsafe).
+     */
+    client->socket = (fluid_socket_t) - 1;
     delete_fluid_client(client);
     return NULL;
 
@@ -4473,10 +4548,18 @@ error_recovery:
 
 void fluid_client_quit(fluid_client_t *client)
 {
-    if(client->socket != (fluid_socket_t) - 1)
+    fluid_socket_t socket;
+
+    /* Fetch the socket under the server mutex: the client thread may exit and
+     * close its socket concurrently. */
+    fluid_mutex_lock(client->server->mutex);
+    socket = client->socket;
+    client->socket = (fluid_socket_t) - 1;
+    fluid_mutex_unlock(client->server->mutex);
+
+    if(socket != (fluid_socket_t) - 1)
     {
-        fluid_socket_close(client->socket);
-        client->socket = (fluid_socket_t) - 1;
+        fluid_socket_close(socket);
     }
 
     FLUID_LOG(FLUID_DBG, "fluid_client_quit: joining");
@@ -4547,6 +4630,7 @@ new_fluid_server2(fluid_settings_t *settings,
     server->clients = NULL;
     server->finished = NULL;
     server->closing = 0;
+    server->rejected_clients = 0;
     server->synth = synth;
     server->router = router;
     server->player = player;

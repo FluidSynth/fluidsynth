@@ -1226,10 +1226,27 @@ fluid_istream_gets(fluid_istream_t in, char *buf, int len)
     while(--len > 0)
     {
 #ifndef _WIN32
-        n = read(in, &c, 1);
+        do
+        {
+            n = read(in, &c, 1);
+        }
+        while(n == -1 && errno == EINTR);
 
         if(n == -1)
         {
+            /* A receive timeout (idle socket) is reported as EAGAIN. Treat it
+             * like end-of-stream so status messages are not misreported as a
+             * fatal read error. */
+            if(errno == EAGAIN
+#ifdef EWOULDBLOCK
+               || errno == EWOULDBLOCK
+#endif
+              )
+            {
+                *buf = 0;
+                return 0;
+            }
+
             return -1;
         }
 
@@ -1252,11 +1269,23 @@ fluid_istream_gets(fluid_istream_t in, char *buf, int len)
         {
 #ifdef NETWORK_SUPPORT
             n = recv(in & ~FLUID_SOCKET_FLAG, &c, 1, 0);
+
             if(n == SOCKET_ERROR)
-#endif
             {
+                int sock_error = WSAGetLastError();
+
+                /* Receive timeout on an idle client socket. */
+                if(sock_error == WSAETIMEDOUT || sock_error == WSAEWOULDBLOCK)
+                {
+                    *buf = 0;
+                    return 0;
+                }
+
                 return -1;
             }
+#else
+            return -1;
+#endif
         }
 
 #endif
@@ -1318,8 +1347,10 @@ fluid_ostream_printf(fluid_ostream_t out, const char *format, ...)
 #ifndef _WIN32
 #ifdef MSG_NOSIGNAL
     {
-        /* Never raise SIGPIPE for a closed peer; report the error instead. */
-        ssize_t sent = send(out, buf, len, MSG_NOSIGNAL);
+        /* Never raise SIGPIPE for a closed peer; report the error instead.
+         * Use the actual buffer length: len is the would-be length reported
+         * by vsnprintf, which exceeds the buffer size after truncation. */
+        ssize_t sent = send(out, buf, FLUID_STRLEN(buf), MSG_NOSIGNAL);
 
         if(sent >= 0)
         {
@@ -1381,10 +1412,15 @@ static int fluid_socket_init(void)
     }
 
 #else
-    /* A command-shell client may close its socket before the reply is
-     * written. Without this, the default SIGPIPE disposition would terminate
-     * the whole process on the next write to that socket. */
+#if !defined(MSG_NOSIGNAL) && !defined(SO_NOSIGPIPE)
+    /* Fallback for platforms that cannot suppress SIGPIPE per socket:
+     * a command-shell client may close its socket before the reply is
+     * written, and the default SIGPIPE disposition would terminate the whole
+     * process. Platforms with MSG_NOSIGNAL or SO_NOSIGPIPE handle this
+     * per socket without affecting the hosting process. */
+#warning "Neither MSG_NOSIGNAL nor SO_NOSIGPIPE is supported, hence this build of fluidsynth will manipulate signal handlers. This is NOT recommended for use in production!"
     signal(SIGPIPE, SIG_IGN);
+#endif
 #endif
 
     return FLUID_OK;
@@ -1403,6 +1439,45 @@ static int fluid_socket_get_error(void)
     return (int)WSAGetLastError();
 #else
     return errno;
+#endif
+}
+
+/* Returns TRUE for accept() failures that are transient or caused by resource
+ * exhaustion and must therefore not tear down the server listener. */
+static int fluid_socket_accept_error_is_transient(int error)
+{
+#ifdef _WIN32
+    return error == WSAEINTR
+           || error == WSAECONNABORTED
+           || error == WSAECONNRESET
+           || error == WSAEWOULDBLOCK
+           || error == WSAEMFILE
+           || error == WSAENOBUFS;
+#else
+    return error == EINTR || error == ECONNABORTED
+           || error == EAGAIN
+#ifdef EWOULDBLOCK
+           || error == EWOULDBLOCK
+#endif
+#ifdef ECONNRESET
+           || error == ECONNRESET
+#endif
+#ifdef EPROTO
+           || error == EPROTO
+#endif
+#ifdef EMFILE
+           || error == EMFILE
+#endif
+#ifdef ENFILE
+           || error == ENFILE
+#endif
+#ifdef ENOBUFS
+           || error == ENOBUFS
+#endif
+#ifdef ENOMEM
+           || error == ENOMEM
+#endif
+           ;
 #endif
 }
 
@@ -1449,6 +1524,33 @@ void fluid_socket_close(fluid_socket_t sock)
     }
 }
 
+/**
+ * Set a receive timeout on a socket. Reads time out with EAGAIN
+ * (POSIX) / WSAETIMEDOUT (Windows) after the given number of milliseconds
+ * without incoming data.
+ * @param sock The socket
+ * @param timeout_msec Timeout in milliseconds
+ * @return #FLUID_OK on success, #FLUID_FAILED otherwise
+ */
+int fluid_socket_set_recv_timeout(fluid_socket_t sock, unsigned int timeout_msec)
+{
+#ifdef _WIN32
+    DWORD timeout = (DWORD) timeout_msec;
+#else
+    struct timeval timeout;
+    timeout.tv_sec = timeout_msec / 1000;
+    timeout.tv_usec = (timeout_msec % 1000) * 1000;
+#endif
+
+    if(setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char *) &timeout, sizeof(timeout)) != 0)
+    {
+        FLUID_LOG(FLUID_WARN, "Got error %d while trying to set receive timeout on socket", fluid_socket_get_error());
+        return FLUID_FAILED;
+    }
+
+    return FLUID_OK;
+}
+
 static fluid_thread_return_t fluid_server_socket_run(void *data)
 {
     fluid_server_socket_t *server_socket = (fluid_server_socket_t *)data;
@@ -1469,6 +1571,7 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
 
     socklen_t addrlen = sizeof(addr);
     int r;
+    int accept_retry_count = 0;
     FLUID_MEMSET((char *)&addr, 0, sizeof(addr));
 
     FLUID_LOG(FLUID_DBG, "Server ready and listening for connections");
@@ -1490,9 +1593,18 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
             FLUID_LOG(FLUID_DBG, "Server Thread polling for events...");
             if(poll(fds, 2, -1) < 0)
             {
+                int poll_error = fluid_socket_get_error();
+
+                /* poll() is interrupted by any signal; do not tear down the
+                 * listener in that case. */
+                if(poll_error == EINTR)
+                {
+                    continue;
+                }
+
                 if(server_socket->cont)
                 {
-                    FLUID_LOG(FLUID_ERR, "Got error %d while polling server socket", fluid_socket_get_error());
+                    FLUID_LOG(FLUID_ERR, "Got error %d while polling server socket", poll_error);
                 }
 
                 server_socket->cont = 0;
@@ -1527,31 +1639,24 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
                 return FLUID_THREAD_RETURN_VALUE;
             }
 
-            /* Transient and resource-exhaustion failures (EINTR,
-             * ECONNABORTED, EMFILE/ENFILE/ENOBUFS/ENOMEM, EAGAIN) must not
-             * tear down the listener: retry after a short backoff so that a
-             * peer cannot permanently disable the command server by driving
-             * the process to its descriptor/memory limits. */
-            if(accept_error == EINTR || accept_error == ECONNABORTED
-               || accept_error == EAGAIN
-#ifdef EWOULDBLOCK
-               || accept_error == EWOULDBLOCK
-#endif
-#ifdef EMFILE
-               || accept_error == EMFILE
-#endif
-#ifdef ENFILE
-               || accept_error == ENFILE
-#endif
-#ifdef ENOBUFS
-               || accept_error == ENOBUFS
-#endif
-#ifdef ENOMEM
-               || accept_error == ENOMEM
-#endif
-              )
+            /* Transient and resource-exhaustion failures must not tear down
+             * the listener: retry after a short backoff so that a peer cannot
+             * permanently disable the command server by driving the process
+             * to its descriptor/memory limits. */
+            if(fluid_socket_accept_error_is_transient(accept_error))
             {
-                FLUID_LOG(FLUID_WARN, "Got error %d while trying to accept connection, retrying", accept_error);
+                /* Do not flood the log with 20 lines per second while
+                 * resources are exhausted. */
+                if(accept_retry_count == 0)
+                {
+                    FLUID_LOG(FLUID_WARN, "Got error %d while trying to accept connection, retrying", accept_error);
+                }
+                else if(accept_retry_count % 200 == 0)
+                {
+                    FLUID_LOG(FLUID_WARN, "Still unable to accept connections (error %d), retrying", accept_error);
+                }
+
+                accept_retry_count++;
                 fluid_msleep(50);
                 continue;
             }
@@ -1562,7 +1667,23 @@ static fluid_thread_return_t fluid_server_socket_run(void *data)
         }
         else
         {
+            accept_retry_count = 0;
             FLUID_LOG(FLUID_DBG, "Server thread got a client socket.");
+#ifdef SO_NOSIGPIPE
+            {
+                int nosigpipe = 1;
+
+                /* Suppress SIGPIPE on this client socket without changing
+                 * the process-wide signal disposition (used on platforms
+                 * that lack MSG_NOSIGNAL). */
+                if(setsockopt(client_socket, SOL_SOCKET, SO_NOSIGPIPE,
+                              (const char *) &nosigpipe, sizeof(nosigpipe)) != 0)
+                {
+                    FLUID_LOG(FLUID_DBG, "Got error %d while setting SO_NOSIGPIPE on client socket",
+                              fluid_socket_get_error());
+                }
+            }
+#endif
 #ifdef HAVE_INETNTOP
 
 #ifdef IPV6_SUPPORT

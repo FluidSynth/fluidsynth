@@ -27,6 +27,15 @@ int main(void)
         fluid_server_t *server;
         int port = 0;
         int fd;
+#if defined(MSG_NOSIGNAL) || defined(SO_NOSIGPIPE)
+        struct sigaction sigpipe_before;
+        struct sigaction sigpipe_after;
+
+        if(sigaction(SIGPIPE, NULL, &sigpipe_before) != 0)
+        {
+            _exit(2);
+        }
+#endif
 
         settings = new_fluid_settings();
 
@@ -43,6 +52,17 @@ int main(void)
         {
             _exit(3);
         }
+
+#if defined(MSG_NOSIGNAL) || defined(SO_NOSIGPIPE)
+        /* SIGPIPE is suppressed per socket; the server must not change the
+         * process-wide disposition. */
+        if(sigaction(SIGPIPE, NULL, &sigpipe_after) == 0
+           && sigpipe_after.sa_handler != sigpipe_before.sa_handler)
+        {
+            fprintf(stderr, "FAIL: server creation changed the process-wide SIGPIPE disposition\n");
+            _exit(6);
+        }
+#endif
 
         fd = connect_local(port);
 
