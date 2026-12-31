@@ -115,7 +115,7 @@ void fluid_revmodel_signalsmith::updateParams()
     /* Damping -> high-frequency rolloff (static cut + per-loop attenuation) */
     d->reverb_impl->highDampRate = SS_HIGH_DAMP_RATE_MIN + d->damp * (SS_HIGH_DAMP_RATE_MAX - SS_HIGH_DAMP_RATE_MIN);
     //d->reverb_impl->highCutHz    = SS_HIGH_CUT_BASE * std::pow(SS_HIGH_CUT_EXP, static_cast<double>(d->damp));
-    d->reverb_impl->highCutHz    = fluid_ct2hz(8500 + ((SS_HIGH_CUT_BASE - 8500) * (1 - d->damp)));
+    d->reverb_impl->highCutHz    = fluid_ct2hz(static_cast<fluid_real_t>(8500 + ((SS_HIGH_CUT_BASE - 8500) * (1.0 - d->damp))));
 
     /* Width -> stereo mixing coefficients.
        Normalise to [0,1]; values above 1 are clamped.
