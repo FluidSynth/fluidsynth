@@ -4275,19 +4275,45 @@ struct _fluid_server_t
     fluid_player_t *player;
     fluid_list_t *clients;
     fluid_mutex_t mutex;
+    int closing;
+    /* Clients whose thread has exited but which have not been reaped yet. */
+    fluid_list_t *finished;
 };
+
+struct _fluid_client_t
+{
+    fluid_server_t *server;
+    fluid_settings_t *settings;
+    fluid_cmd_handler_t *handler;
+    fluid_socket_t socket;
+    fluid_thread_t *thread;
+};
+
+
 
 static void fluid_server_close(fluid_server_t *server)
 {
     fluid_list_t *list;
     fluid_list_t *clients;
+    fluid_list_t *finished;
     fluid_client_t *client;
 
     fluid_return_if_fail(server != NULL);
 
+    /* Stop accepting new clients first: after this no new client can be
+     * created, so every remaining client is visible in the lists below. */
+    if(server->socket)
+    {
+        delete_fluid_server_socket(server->socket);
+        server->socket = NULL;
+    }
+
     fluid_mutex_lock(server->mutex);
+    server->closing = 1;
     clients = server->clients;
     server->clients = NULL;
+    finished = server->finished;
+    server->finished = NULL;
     fluid_mutex_unlock(server->mutex);
 
     list = clients;
@@ -4296,22 +4322,56 @@ static void fluid_server_close(fluid_server_t *server)
     {
         client = fluid_list_get(list);
         fluid_client_quit(client);
+        delete_fluid_client(client);
         list = fluid_list_next(list);
     }
 
     delete_fluid_list(clients);
 
-    if(server->socket)
+    list = finished;
+
+    while(list)
     {
-        delete_fluid_server_socket(server->socket);
-        server->socket = NULL;
+        client = fluid_list_get(list);
+        /* The thread has already returned; join is a no-op that guarantees
+         * the thread body no longer touches the client. */
+        fluid_thread_join(client->thread);
+        delete_fluid_client(client);
+        list = fluid_list_next(list);
     }
+
+    delete_fluid_list(finished);
+}
+
+/* Reap clients whose command-shell thread has exited. Called from the accept
+ * loop (which is the only thread that creates clients). */
+static void fluid_server_reap_finished_clients(fluid_server_t *server)
+{
+    fluid_list_t *list;
+    fluid_list_t *it;
+    fluid_client_t *client;
+
+    fluid_mutex_lock(server->mutex);
+    list = server->finished;
+    server->finished = NULL;
+    fluid_mutex_unlock(server->mutex);
+
+    for(it = list; it != NULL; it = fluid_list_next(it))
+    {
+        client = fluid_list_get(it);
+        fluid_thread_join(client->thread);
+        delete_fluid_client(client);
+    }
+
+    delete_fluid_list(list);
 }
 
 static int
 fluid_server_handle_connection(fluid_server_t *server, fluid_socket_t client_socket, char *addr)
 {
     fluid_client_t *client;
+
+    fluid_server_reap_finished_clients(server);
 
     client = new_fluid_client(server, server->settings, client_socket);
 
@@ -4339,16 +4399,6 @@ void fluid_server_remove_client(fluid_server_t *server, fluid_client_t *client)
     fluid_mutex_unlock(server->mutex);
 }
 
-struct _fluid_client_t
-{
-    fluid_server_t *server;
-    fluid_settings_t *settings;
-    fluid_cmd_handler_t *handler;
-    fluid_socket_t socket;
-    fluid_thread_t *thread;
-};
-
-
 static fluid_thread_return_t fluid_client_run(void *data)
 {
     fluid_shell_t shell;
@@ -4360,8 +4410,19 @@ static fluid_thread_return_t fluid_client_run(void *data)
                      fluid_socket_get_istream(client->socket),
                      fluid_socket_get_ostream(client->socket));
     fluid_shell_run(&shell);
-    fluid_server_remove_client(client->server, client);
-    delete_fluid_client(client);
+
+    /* Hand the client back to the server for disposal. The server joins this
+     * thread and then frees the client, so the client must not be touched
+     * after this point. */
+    fluid_mutex_lock(client->server->mutex);
+    client->server->clients = fluid_list_remove(client->server->clients, client);
+
+    if(!client->server->closing)
+    {
+        client->server->finished = fluid_list_append(client->server->finished, client);
+    }
+
+    fluid_mutex_unlock(client->server->mutex);
 
     return FLUID_THREAD_RETURN_VALUE;
 }
@@ -4412,12 +4473,15 @@ error_recovery:
 
 void fluid_client_quit(fluid_client_t *client)
 {
-    fluid_socket_close(client->socket);
+    if(client->socket != (fluid_socket_t) - 1)
+    {
+        fluid_socket_close(client->socket);
+        client->socket = (fluid_socket_t) - 1;
+    }
 
     FLUID_LOG(FLUID_DBG, "fluid_client_quit: joining");
     fluid_thread_join(client->thread);
     FLUID_LOG(FLUID_DBG, "fluid_client_quit: done");
-    delete_fluid_thread(client->thread);
 }
 
 void delete_fluid_client(fluid_client_t *client)
@@ -4425,8 +4489,15 @@ void delete_fluid_client(fluid_client_t *client)
     fluid_return_if_fail(client != NULL);
 
     delete_fluid_cmd_handler(client->handler);
-    fluid_socket_close(client->socket);
+
+    if(client->socket != (fluid_socket_t) - 1)
+    {
+        fluid_socket_close(client->socket);
+        client->socket = (fluid_socket_t) - 1;
+    }
+
     delete_fluid_thread(client->thread);
+    client->thread = NULL;
 
     FLUID_FREE(client);
 }
@@ -4474,6 +4545,8 @@ new_fluid_server2(fluid_settings_t *settings,
 
     server->settings = settings;
     server->clients = NULL;
+    server->finished = NULL;
+    server->closing = 0;
     server->synth = synth;
     server->router = router;
     server->player = player;
