@@ -58,7 +58,7 @@ jobs:
         echo $PATH
 
     - name: Install Build Wrapper
-      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v8
+      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v9
 
     - name: Configure CMake
       # Use a bash shell so we can use the same syntax for environment variable
@@ -87,7 +87,7 @@ jobs:
        gcovr --version
 
     - name: SonarQube Scan
-      uses: SonarSource/sonarqube-scan-action@v8
+      uses: SonarSource/sonarqube-scan-action@v9
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       with:
