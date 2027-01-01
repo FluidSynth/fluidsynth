@@ -389,7 +389,7 @@ int fluid_synth_noteon_mono_LOCAL(fluid_synth_t *synth, int chan,
  * @param key MIDI note number (0-127).
  * @return FLUID_OK on success, FLUID_FAILED otherwise.
  */
-int fluid_synth_noteoff_mono_LOCAL(fluid_synth_t *synth, int chan, int key)
+int fluid_synth_noteoff_mono_LOCAL(fluid_synth_t *synth, int chan, int key, int vel)
 {
     int status;
     int i, i_prev;
@@ -433,7 +433,7 @@ int fluid_synth_noteoff_mono_LOCAL(fluid_synth_t *synth, int chan, int key)
                 /* the monophonic list is empty */
                 /* plays the monophonic note noteoff and eventually held
                 by sustain/sostenuto */
-                status = fluid_synth_noteoff_monopoly(synth, chan, key, 1);
+                status = fluid_synth_noteoff_monopoly(synth, chan, key, vel, 1);
             }
         }
         else
@@ -446,7 +446,7 @@ int fluid_synth_noteoff_mono_LOCAL(fluid_synth_t *synth, int chan, int key)
         /* the note is not found in the list so the note was
         played On when the channel was in polyphonic playing */
         /* plays the noteoff as for polyphonic  */
-        status = fluid_synth_noteoff_monopoly(synth, chan, key, 0);
+        status = fluid_synth_noteoff_monopoly(synth, chan, key, vel, 0);
     }
 
     return status;
@@ -537,7 +537,7 @@ fluid_synth_noteon_mono_staccato(fluid_synth_t *synth, int chan, int key, int ve
  * key_mono_sustained. Memorization is done here on noteOff.
  */
 int fluid_synth_noteoff_monopoly(fluid_synth_t *synth, int chan, int key,
-                                 char Mono)
+                                 int vel, char Mono)
 {
     int status = FLUID_FAILED;
     fluid_voice_t *voice;
@@ -573,12 +573,13 @@ int fluid_synth_noteoff_monopoly(fluid_synth_t *synth, int chan, int key,
                 }
 
                 FLUID_LOG(FLUID_INFO, "noteoff\t%d\t%d\t%d\t%05d\t%.3f\t%d",
-                          fluid_voice_get_channel(voice), fluid_voice_get_key(voice), 0,
+                          fluid_voice_get_channel(voice), fluid_voice_get_key(voice), vel,
                           fluid_voice_get_id(voice),
                           (fluid_curtime() - synth->start) / 1000.0f,
                           used_voices);
             } /* if verbose */
 
+            fluid_voice_set_noteoff_vel(voice, vel);
             fluid_voice_noteoff(voice);
 
             /* noteoff on monophonic note */

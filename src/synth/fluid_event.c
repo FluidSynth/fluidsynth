@@ -165,13 +165,34 @@ fluid_event_noteon(fluid_event_t *evt, int channel, short key, short vel)
  * @param evt Sequencer event structure
  * @param channel MIDI channel number
  * @param key MIDI note number (0-127)
+ *
+ * Same as fluid_event_noteoff2() with a velocity of 64.
  */
 void
 fluid_event_noteoff(fluid_event_t *evt, int channel, short key)
 {
+    fluid_event_noteoff2(evt, channel, key, DEFAULT_NOTEOFF_VEL);
+}
+
+/**
+ * Set a sequencer event to be a note off event with a velocity.
+ * @param evt Sequencer event structure
+ * @param channel MIDI channel number
+ * @param key MIDI note number (0-127)
+ * @param vel MIDI note-off velocity (0-127)
+ *
+ * When used in conjunction with fluid_sequencer_register_fluidsynth(), the event is
+ * delivered by fluid_synth_noteoff2().
+ *
+ * @since 2.7.0
+ */
+void
+fluid_event_noteoff2(fluid_event_t *evt, int channel, short key, short vel)
+{
     evt->type = FLUID_SEQ_NOTEOFF;
     evt->channel = channel;
     evt->key = key;
+    evt->vel = vel;
 }
 
 /**
@@ -613,7 +634,9 @@ int fluid_event_from_midi_event(fluid_event_t *evt, const fluid_midi_event_t *ev
     switch (fluid_midi_event_get_type(event))
     {
         case NOTE_OFF:
-            fluid_event_noteoff(evt, chan, (short)fluid_midi_event_get_key(event));
+            fluid_event_noteoff2(evt, chan,
+                                 (short)fluid_midi_event_get_key(event),
+                                 (short)fluid_midi_event_get_velocity(event));
             break;
 
         case NOTE_ON:
