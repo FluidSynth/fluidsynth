@@ -18,7 +18,7 @@ struct InterpLinearFunctor
 #define I_REM (i % LINEAR_INTERP_ORDER)
 #define x ((fluid_real_t)I_NUM / (fluid_real_t)FLUID_INTERP_MAX)
 
-        return (I_REM == 0 ? (1.0 - x) : x);
+        return static_cast<fluid_real_t>(I_REM == 0 ? (1.0 - x) : x);
     }
 };
 

@@ -10,10 +10,10 @@ struct ConcaveFunctor
        implemented according to the pictures on SF2.01 page 73. */
     static constexpr fluid_real_t calc(int i)
     {
-        return ((i == 0)
-            ? 0
+        return static_cast<fluid_real_t>((i == 0)
+            ? 0.0
             : ((i == FLUID_VEL_CB_SIZE - 1)
-                ? 1
+                ? 1.0
                 : ((-200.0 * 2 / FLUID_PEAK_ATTENUATION) * gcem::log(((FLUID_VEL_CB_SIZE - 1) - i) / (FLUID_VEL_CB_SIZE - 1.0)) / static_cast<double>(GCEM_LOG_10))
                 ));
     }

@@ -14,7 +14,7 @@ struct Cb2AmpFunctor
          * between 0 and 144 dB. Therefore a negative attenuation is
          * not allowed.
          */
-       return gcem::pow(10.0, static_cast<fluid_real_t>(i) / -200.0);
+       return static_cast<fluid_real_t>(gcem::pow(10.0, static_cast<double>(i) / -200.0));
     }
 };
 

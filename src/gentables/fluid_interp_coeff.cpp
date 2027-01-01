@@ -21,7 +21,7 @@ struct InterpCubicFunctor
 #define I_REM (i % CUBIC_INTERP_ORDER)
 #define x ((fluid_real_t)I_NUM / (fluid_real_t)FLUID_INTERP_MAX)
 
-        return (I_REM == 0 ? (x * (-0.5 + x * (1 - 0.5 * x))) :
+        return static_cast<fluid_real_t>(I_REM == 0 ? (x * (-0.5 + x * (1 - 0.5 * x))) :
                 I_REM == 1 ? (1.0 + x * x * (1.5 * x - 2.5)) :
                 I_REM == 2 ? (x * (0.5 + x * (2.0 - 1.5 * x))) :
              /* I_REM == 3 */ (0.5 * x * x * (x - 1.0)));

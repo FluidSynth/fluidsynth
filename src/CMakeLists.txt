@@ -233,6 +233,30 @@ if ( SIGNALSMITH_SUPPORT )
     ${FluidSynth_SOURCE_DIR}/src/utils
   )
   target_link_libraries(fluid_limiter_impl-OBJ PRIVATE signalsmith-basics)
+  # The signalsmith headers are third-party code: treat them as system headers
+  # so that compilers do not emit warnings for them.
+  foreach ( _signalsmith_target IN ITEMS signalsmith-basics signalsmith-linear signalsmith-dsp signalsmith-hilbert )
+    if ( TARGET ${_signalsmith_target} )
+      get_target_property ( _signalsmith_includes ${_signalsmith_target} INTERFACE_INCLUDE_DIRECTORIES )
+      if ( _signalsmith_includes )
+        set_target_properties ( ${_signalsmith_target} PROPERTIES
+          INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${_signalsmith_includes}" )
+      endif ()
+    endif ()
+  endforeach ()
+  # This object library is linked into the shared library, so on Windows it
+  # must use the same export/import flags as libfluidsynth-OBJ to avoid
+  # LNK4217 warnings for symbols defined within the same DLL.
+  if ( LIBFLUID_CPPFLAGS )
+    set_target_properties ( fluid_limiter_impl-OBJ
+      PROPERTIES COMPILE_FLAGS ${LIBFLUID_CPPFLAGS} )
+  endif ( LIBFLUID_CPPFLAGS )
+  if ( MSVC )
+    # C4723 ("potential divide by 0") is emitted during code generation for
+    # code inlined from the third-party signalsmith headers (BoxFilter::set),
+    # where the external warning level does not apply.
+    target_compile_options ( fluid_limiter_impl-OBJ PRIVATE /wd4723 )
+  endif ( MSVC )
 endif ( SIGNALSMITH_SUPPORT )
 
 set ( fluid_osal_SOURCES utils/fluid_sys_${osal}.h )
