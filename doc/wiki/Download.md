@@ -64,6 +64,23 @@ Many operating systems already provide a package for FluidSynth. See the graphic
 
 **Please contribute to this section if you know how to install FluidSynth packages for a distribution not yet listed.**
 
+## Precompiled binaries
+
+Precompiled binaries are provided for Windows, Android and iOS currently, and are attached to [GitHub releases](https://github.com/FluidSynth/fluidsynth/releases).
+
+## Code signing policy
+
+Starting with fluidsynth 2.6.4 free code signing is provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+The precompiled Windows binaries attached to [GitHub releases](https://github.com/FluidSynth/fluidsynth/releases) are built from the FluidSynth repository by [GitHub Actions](https://github.com/FluidSynth/fluidsynth/blob/master/.github/workflows/windows.yml) and signed by SignPath.
+
+Team roles:
+
+  * Committers and reviewers: [FluidSynth organization members](https://github.com/orgs/FluidSynth/people)
+  * Approvers: [derselbst (Tom M.)](https://github.com/orgs/FluidSynth/people?query=role%3Aowner)
+
+Privacy policy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
 ## Source Archives
 
 FluidSynth is also relatively easy to be built from a source archive. Please see [BuildingWithCMake](BuildingWithCMake.md) for more detailed instructions of how to build FluidSynth from source. 
