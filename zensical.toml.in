@@ -37,7 +37,7 @@ site_dir = ".zensical/wiki"
 #
 # Read more: https://zensical.org/docs/setup/basics/#copyright
 copyright = """
-Copyright &copy; 2026 Peter Hannape and others.
+Copyright &copy; 2027 Peter Hannape and others.
 """
 
 repo_url = "https://github.com/FluidSynth/fluidsynth"
