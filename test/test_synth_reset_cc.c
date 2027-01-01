@@ -289,10 +289,52 @@ static void test_bank_select_reset(const char *style, const char *sysex, int len
     delete_fluid_settings(settings);
 }
 
+/* GS and XG resets restore the default, but CC121 keeps the chosen send. */
+static void test_reverb_reset(fluid_synth_t *synth, const char *sysex, int len)
+{
+    int reverb = -1;
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_sysex(synth, sysex, len, NULL, NULL, NULL, FALSE));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, ALL_CTRL_OFF, 0));
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 12);
+}
+
+/* Check the default reverb send on new MMA channels and after a system reset. */
+static void test_mma_reverb_default(void)
+{
+    fluid_settings_t *settings = new_fluid_settings();
+    fluid_synth_t *synth;
+    int reverb = -1;
+
+    TEST_ASSERT(settings != NULL);
+    TEST_SUCCESS(fluid_settings_setstr(settings, "synth.midi-bank-select", "mma"));
+    synth = new_fluid_synth(settings);
+    TEST_ASSERT(synth != NULL);
+    TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_MMA);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    TEST_SUCCESS(fluid_synth_cc(synth, 0, EFFECTS_DEPTH1, 12));
+    TEST_SUCCESS(fluid_synth_system_reset(synth));
+    TEST_ASSERT(synth->bank_select == FLUID_BANK_STYLE_MMA);
+    TEST_SUCCESS(fluid_synth_get_cc(synth, 0, EFFECTS_DEPTH1, &reverb));
+    TEST_ASSERT(reverb == 40);
+
+    delete_fluid_synth(synth);
+    delete_fluid_settings(settings);
+}
+
 /* Test controller resets and overlapping hold pedals. */
 int main(void)
 {
     int chan, mono;
+    char gs_sysex[] = { 0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7f, 0, 0x41 };
     char xg_sysex[] = { MIDI_SYSEX_MANUF_YAMAHA, 0x10, MIDI_SYSEX_XG_ID, 0, 0, 0x7e, 0 };
     char gm2_sysex[] = { MIDI_SYSEX_UNIV_NON_REALTIME, MIDI_SYSEX_DEVICE_ID_ALL,
                          MIDI_SYSEX_GM_ID, MIDI_SYSEX_GM2_ON };
@@ -333,11 +375,14 @@ int main(void)
     }
     test_all_off_monolist(synth, 0);
     test_all_off_monolist(synth, 1);
+    test_reverb_reset(synth, gs_sysex, sizeof(gs_sysex));
+    test_reverb_reset(synth, xg_sysex, sizeof(xg_sysex));
     delete_fluid_synth(synth);
     delete_fluid_settings(settings);
 
     test_bank_select_reset("xg", xg_sysex, sizeof(xg_sysex), 0, 127);
     test_bank_select_reset("gm2", gm2_sysex, sizeof(gm2_sysex), 121, 120);
+    test_mma_reverb_default();
 
     return EXIT_SUCCESS;
 }
